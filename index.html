@@ -17,7 +17,8 @@
       <button id="login-open" class="button button-ghost">Anmelden</button>
       <nav id="member-tabs" class="member-tabs hidden" aria-label="Mitgliederbereich">
         <button id="shop-tab" class="member-tab active" type="button">Shop</button>
-        <button id="orders-tab" class="member-tab" type="button">Meine Bestellungen</button>\n        <button id="admin-tab" class="member-tab hidden" type="button">Admin</button>
+        <button id="orders-tab" class="member-tab" type="button">Meine Bestellungen</button>
+        <button id="admin-tab" class="member-tab hidden" type="button">Admin</button>
       </nav>
       <button id="logout" class="button button-ghost hidden">Abmelden</button>
       <button id="cart-open" class="button button-dark">Warenkorb <span id="cart-count" class="count">0</span></button>
@@ -59,6 +60,33 @@
     <div class="orders-heading"><div><p class="eyebrow">MITGLIEDERBEREICH</p><h2>Meine Bestellungen</h2></div><button id="orders-refresh" class="button button-ghost" type="button">Aktualisieren</button></div>
     <div class="orders-disclaimer"><strong>Hinweis zur Zahlungsprüfung</strong><p>Alle Zahlungen werden manuell geprüft. Bis deine Zahlung zugeordnet und bestätigt wurde, kann es etwas dauern. Der Zahlungsstatus deiner Bestellung wird anschließend aktualisiert.</p></div>
     <div id="orders-list" class="orders-list"><div class="loading">Bestellungen werden geladen …</div></div>
+  </section>
+
+  <section id="admin-section" class="orders-section hidden">
+    <div class="orders-heading">
+      <div><p class="eyebrow">VERWALTUNG</p><h2>Adminbereich</h2></div>
+    </div>
+    <section id="admin-product-panel" class="admin-panel">
+      <h3>Produkte verwalten</h3>
+      <p class="muted">Produkte können hier online oder offline geschaltet werden.</p>
+      <div id="admin-products" class="admin-products"></div>
+    </section>
+    <section id="admin-orders-panel" class="admin-panel">
+      <h3>Bestellungen verwalten</h3>
+      <div class="admin-bulk-toolbar">
+        <label for="bulk-order-status">Neuer Bestellstatus</label>
+        <select id="bulk-order-status">
+          <option value="eingegangen">Eingegangen</option>
+          <option value="in Bearbeitung">In Bearbeitung</option>
+          <option value="versandt">Versandt</option>
+          <option value="abgeschlossen">Abgeschlossen</option>
+          <option value="storniert">Storniert</option>
+        </select>
+        <span><strong id="selected-order-count">0</strong> ausgewählt</span>
+        <button id="bulk-update-orders" class="button button-dark" type="button" disabled>Status für Auswahl übernehmen</button>
+      </div>
+      <div id="admin-orders" class="admin-orders"></div>
+    </section>
   </section>
   </main>
 
