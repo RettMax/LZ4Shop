@@ -74,13 +74,20 @@
     <section id="admin-orders-panel" class="admin-panel">
       <h3>Bestellungen verwalten</h3>
       <div class="admin-bulk-toolbar">
-        <label for="bulk-order-status">Neuer Bestellstatus</label>
+        <label for="bulk-order-status">Bestellstatus</label>
         <select id="bulk-order-status">
+          <option value="">Unverändert</option>
           <option value="eingegangen">Eingegangen</option>
           <option value="in_bearbeitung">In Bearbeitung</option>
           <option value="versendet">Versendet</option>
           <option value="abgeschlossen">Abgeschlossen</option>
           <option value="storniert">Storniert</option>
+        </select>
+        <label for="bulk-payment-status">Bezahlstatus</label>
+        <select id="bulk-payment-status">
+          <option value="">Unverändert</option>
+          <option value="offen">Offen</option>
+          <option value="bezahlt">Bezahlt</option>
         </select>
         <span><strong id="selected-order-count">0</strong> ausgewählt</span>
         <button id="bulk-update-orders" class="button button-dark" type="button" disabled>Status für Auswahl übernehmen</button>
