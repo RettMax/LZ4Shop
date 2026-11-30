@@ -130,8 +130,14 @@ function updateCart() {
 }
 
 function showPaymentScreen(order) {
-  $("cart-view").classList.add("hidden");
-  $("payment-view").classList.remove("hidden");
+  const dialog = $("cart-dialog");
+  const cartView = $("cart-view");
+  const paymentView = $("payment-view");
+
+  // Sicherstellen, dass der Zahlungsbereich sichtbar und der Dialog geöffnet ist.
+  cartView.classList.add("hidden");
+  paymentView.classList.remove("hidden");
+
   $("payment-total").textContent = money(order.total);
   $("payment-email").textContent = order.paypalEmail || "PayPal-Adresse noch nicht hinterlegt";
   $("payment-order-number").textContent = order.orderNumber;
@@ -139,6 +145,9 @@ function showPaymentScreen(order) {
   $("payment-warning").classList.toggle("hidden", !!order.paypalEmail);
   $("cart-dialog-title").textContent = "Bestellung gespeichert";
   $("cart-dialog-eyebrow").textContent = "ZAHLUNG";
+
+  if (!dialog.open) dialog.showModal();
+  console.info("Zahlungsbildschirm angezeigt", order.orderNumber);
 }
 
 async function copyText(value, button, successText) {
