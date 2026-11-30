@@ -12,3 +12,34 @@ main{max-width:1180px;margin:auto;padding:0 28px}.hero{margin:44px 0 62px;min-he
 @media(max-width:600px){.topbar{height:65px;padding:0 16px}.user-label{display:none}.header-actions{gap:6px}.button{padding:10px 11px;font-size:11px}main{padding:0 16px}.hero{margin:24px 0 42px;padding:30px 24px;min-height:0}.hero h1{font-size:36px}.section-heading{align-items:flex-start;gap:14px;flex-direction:column}.search-wrap{width:100%}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.product-image{height:145px}.product-info{padding:12px}.product-name{font-size:13px}.product-description{font-size:11px}.price{font-size:14px}.details-link{font-size:10px}.category-nav{margin-right:-16px}.pagination{gap:10px}footer{padding:18px 16px}.dialog{padding:24px}.product-options{grid-template-columns:1fr 1fr}}
 
 .payment-total{display:grid;gap:7px;padding:18px 0;border-bottom:1px solid #edf0f2;margin-bottom:16px}.payment-total strong{font:800 30px Manrope}.payment-detail{display:grid;gap:9px;padding:14px;background:#f3f5f7;border-radius:10px;margin:12px 0}.payment-detail>span{font-size:11px;color:#77818c}.payment-detail>strong{font-size:14px;overflow-wrap:anywhere}.payment-detail .order-number{font:800 18px Manrope;letter-spacing:.5px}.payment-detail .button{margin-top:3px}
+
+.member-tabs{display:flex;align-items:center;gap:4px;padding:4px;background:#f1f3f5;border-radius:10px}
+.member-tab{border:0;background:transparent;color:#657080;border-radius:7px;padding:9px 11px;font:600 12px "DM Sans";cursor:pointer;white-space:nowrap}
+.member-tab.active{background:#17202c;color:#fff}
+.orders-section{max-width:1180px;margin:0 auto;padding:10px 28px 80px}
+.orders-heading{display:flex;align-items:end;justify-content:space-between;margin-bottom:22px}
+.orders-heading h2{font:800 30px Manrope;margin:0;letter-spacing:-1px}
+.orders-disclaimer{background:#fff7e9;border:1px solid #f1dfbf;border-radius:11px;padding:16px 18px;margin-bottom:20px;color:#76521b}
+.orders-disclaimer strong{font-size:13px}
+.orders-disclaimer p{font-size:12px;line-height:1.55;margin:6px 0 0}
+.orders-list{display:grid;gap:15px}
+.order-card{background:#fff;border:1px solid #e6e9ed;border-radius:13px;padding:20px}
+.order-card-head{display:flex;justify-content:space-between;gap:16px;align-items:start}
+.order-card-head .eyebrow{margin-bottom:5px}
+.order-card h3{font:800 17px Manrope;margin:0 0 5px;overflow-wrap:anywhere}
+.order-card-head small{font-size:11px;color:#818a95}
+.order-total{display:grid;text-align:right;gap:3px}
+.order-total span{font-size:10px;color:#818a95}
+.order-total strong{font:800 18px Manrope}
+.order-statuses{display:flex;flex-wrap:wrap;gap:7px;margin:16px 0}
+.status-chip{border-radius:20px;padding:6px 10px;background:#eef1f4;color:#56616d;font-size:10px;font-weight:700}
+.status-pending{background:#fff2db;color:#8a5a17}
+.status-paid{background:#e5f5eb;color:#287347}
+.order-items{border-top:1px solid #edf0f2;padding-top:5px}
+.order-item{display:flex;justify-content:space-between;gap:15px;padding:10px 0;border-bottom:1px solid #f0f2f4;font-size:12px}
+.order-item small{display:block;color:#828b95;font-size:10px;margin-top:4px}
+.order-item>strong{white-space:nowrap}
+.order-id{font-size:10px;color:#8a929c;margin-top:13px;overflow-wrap:anywhere}
+.order-id span{color:#596473;font-family:monospace}
+@media(max-width:850px){.orders-section{padding-left:24px;padding-right:24px}}
+@media(max-width:600px){.topbar{height:auto;min-height:65px;flex-wrap:wrap;padding-top:10px;padding-bottom:10px;gap:8px}.header-actions{flex-wrap:wrap;justify-content:flex-end}.member-tabs{order:3;width:100%;justify-content:center}.member-tab{flex:1}.orders-section{padding:10px 16px 55px}.orders-heading h2{font-size:25px}.order-card{padding:15px}}
