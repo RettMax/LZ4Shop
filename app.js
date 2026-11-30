@@ -175,11 +175,24 @@ $("login-form").addEventListener("submit",async e=>{
 });
 $("logout").onclick=()=>signOut(auth);
 
-onAuthStateChanged(auth,user=>{
-  currentUser=user;
-  $("login-open").classList.toggle("hidden",!!user);
-  $("logout").classList.toggle("hidden",!user);
-  $("user-label").textContent=user?user.email:"";
+
+onAuthStateChanged(auth, async user => {
+  currentUser = user;
+
+  $("login-open").classList.toggle("hidden", !!user);
+  $("logout").classList.toggle("hidden", !user);
+  $("user-label").textContent = user ? user.email : "";
+
   updateCart();
+
+  if (user) {
+    // Erst nach erfolgreicher Anmeldung Firestore laden
+    await loadShopData();
+  } else {
+    $("product-grid").innerHTML =
+      '<div class="empty-state">Bitte melde dich an, um den Shop zu nutzen.</div>';
+
+    $("batch-title").textContent = "Mitgliederbereich";
+    $("batch-deadline").textContent = "Bitte anmelden";
+  }
 });
-loadShopData();
