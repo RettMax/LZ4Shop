@@ -391,7 +391,18 @@ async function copyText(value, button, successText) {
   }
 }
 
-async function getMemberUserName(user) {\n  try { const snap=await getDoc(doc(db,"users",user.uid)); const name=snap.exists()?String(snap.data().username||"").trim():""; if(name) return name; } catch(error) { console.warn("Benutzername konnte nicht geladen werden:",error); }\n  return user.email ? user.email.split("@")[0] : "Unbekannt";\n}\n\nasync function submitOrder() {
+async function getMemberUserName(user) {
+  try {
+    const snap = await getDoc(doc(db, "users", user.uid));
+    const name = snap.exists() ? String(snap.data().username || "").trim() : "";
+    if (name) return name;
+  } catch (error) {
+    console.warn("Benutzername konnte nicht geladen werden:", error);
+  }
+  return user.email ? user.email.split("@")[0] : "Unbekannt";
+}
+
+async function submitOrder() {
   $("order-message").textContent="";
   if (!currentUser) { $("cart-dialog").close(); $("login-dialog").showModal(); return; }
   if (!cart.length) return;
