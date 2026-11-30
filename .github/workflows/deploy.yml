@@ -44,6 +44,15 @@ jobs:
           };
           EOF
 
+      - name: Firebase-Datei überprüfen
+        run: |
+          echo "Arbeitsverzeichnis:"
+          pwd
+          echo "Datei vorhanden?"
+          ls -la firebase-config.js
+          echo "Dateiinhalt (API-Key ausgeblendet):"
+          sed -E 's/(apiKey: ")[^"]+/\1GEHEIM/' firebase-config.js
+
       - name: Pages konfigurieren
         uses: actions/configure-pages@v5
 
