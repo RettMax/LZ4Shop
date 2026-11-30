@@ -1,0 +1,55 @@
+
+name: Deploy Vereins-Shop
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Firebase-Konfiguration erstellen
+        env:
+          API_KEY: ${{ secrets.FIREBASE_API_KEY }}
+          AUTH_DOMAIN: ${{ secrets.FIREBASE_AUTH_DOMAIN }}
+          PROJECT_ID: ${{ secrets.FIREBASE_PROJECT_ID }}
+          STORAGE_BUCKET: ${{ secrets.FIREBASE_STORAGE_BUCKET }}
+          SENDER_ID: ${{ secrets.FIREBASE_MESSAGING_SENDER_ID }}
+          APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+        run: |
+          cat > firebase-config.js <<EOF
+          export const firebaseConfig = {
+            apiKey: "$API_KEY",
+            authDomain: "$AUTH_DOMAIN",
+            projectId: "$PROJECT_ID",
+            storageBucket: "$STORAGE_BUCKET",
+            messagingSenderId: "$SENDER_ID",
+            appId: "$APP_ID"
+          };
+          EOF
+
+      - name: GitHub Pages konfigurieren
+        uses: actions/configure-pages@v5
+
+      - name: Website hochladen
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+
+      - name: Website veröffentlichen
+        id: deployment
+        uses: actions/deploy-pages@v4
