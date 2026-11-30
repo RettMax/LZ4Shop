@@ -167,6 +167,87 @@ function updateCart() {
   $("place-order").disabled = !cart.length || !currentUser || batchSettings?.isOpen===false;
 }
 
+function formatOrderDate(value) {
+  if (!value) return "Datum wird geladen";
+  const date = value.toDate ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? "Datum unbekannt" : new Intl.DateTimeFormat("de-DE",{dateStyle:"medium",timeStyle:"short"}).format(date);
+}
+
+function orderStatusLabel(value) {
+  const labels = {
+    eingegangen: "Eingegangen",
+    in_bearbeitung: "In Bearbeitung",
+    bezahlt: "Bezahlt",
+    versendet: "Versendet",
+    abgeschlossen: "Abgeschlossen",
+    storniert: "Storniert",
+    offen: "Offen",
+    bestaetigt: "Bestätigt"
+  };
+  return labels[String(value || "").toLowerCase()] || String(value || "Unbekannt");
+}
+
+async function loadMyOrders() {
+  const list = $("orders-list");
+  if (!currentUser) {
+    list.innerHTML = '<div class="empty-state">Bitte melde dich an, um deine Bestellungen zu sehen.</div>';
+    return;
+  }
+  list.innerHTML = '<div class="loading">Bestellungen werden geladen …</div>';
+  try {
+    const snapshot = await getDocs(query(collection(db,"orders"), where("userId","==",currentUser.uid)));
+    const orders = snapshot.docs.map(d => ({id:d.id,...d.data()}))
+      .sort((a,b) => {
+        const at = a.createdAt?.toMillis ? a.createdAt.toMillis() : 0;
+        const bt = b.createdAt?.toMillis ? b.createdAt.toMillis() : 0;
+        return bt-at;
+      });
+    if (!orders.length) {
+      list.innerHTML = '<div class="empty-state">Du hast bisher noch keine Bestellungen aufgegeben.</div>';
+      return;
+    }
+    list.innerHTML = orders.map(order => {
+      const items = Array.isArray(order.items) ? order.items : [];
+      const itemMarkup = items.map(item => `
+        <div class="order-item">
+          <span><strong>${safe(item.name || "Produkt")}</strong><small>Größe: ${safe(item.size || "—")} · ${Math.max(1,Number(item.quantity)||1)} × ${money(item.price)}</small></span>
+          <strong>${money((Number(item.price)||0)*(Number(item.quantity)||1))}</strong>
+        </div>`).join("");
+      return `
+        <article class="order-card">
+          <div class="order-card-head">
+            <div><span class="eyebrow">BESTELLUNG</span><h3>${safe(order.orderNumber || order.id)}</h3><small>${formatOrderDate(order.createdAt)}</small></div>
+            <div class="order-total"><span>Gesamt</span><strong>${money(order.total)}</strong></div>
+          </div>
+          <div class="order-statuses">
+            <span class="status-chip">Status: ${safe(orderStatusLabel(order.status))}</span>
+            <span class="status-chip ${String(order.paymentStatus).toLowerCase()==="bezahlt"?"status-paid":"status-pending"}">Zahlung: ${safe(orderStatusLabel(order.paymentStatus))}</span>
+          </div>
+          <div class="order-items">${itemMarkup || '<p class="muted">Keine Artikeldetails vorhanden.</p>'}</div>
+          <div class="order-id">Interne Bestell-ID: <span>${safe(order.id)}</span></div>
+        </article>`;
+    }).join("");
+  } catch (error) {
+    console.error("Bestellungen konnten nicht geladen werden:",error);
+    list.innerHTML = '<div class="notice">Deine Bestellungen konnten nicht geladen werden. Bitte prüfe die Firestore-Regeln.</div>';
+  }
+}
+
+function showShopView() {
+  $("shop-section").classList.remove("hidden");
+  $("orders-section").classList.add("hidden");
+  $("shop-tab").classList.add("active");
+  $("orders-tab").classList.remove("active");
+}
+
+async function showOrdersView() {
+  $("shop-section").classList.add("hidden");
+  $("orders-section").classList.remove("hidden");
+  $("shop-tab").classList.remove("active");
+  $("orders-tab").classList.add("active");
+  await loadMyOrders();
+}
+
 function showPaymentScreen(order) {
   const dialog = $("cart-dialog");
   const cartView = $("cart-view");
@@ -232,6 +313,9 @@ $("search").addEventListener("input",()=>{currentPage=1;renderProducts();});
 $("prev-page").onclick=()=>{currentPage--;renderProducts();};
 $("next-page").onclick=()=>{currentPage++;renderProducts();};
 $("login-open").onclick=()=>$("login-dialog").showModal();
+$("shop-tab").onclick=showShopView;
+$("orders-tab").onclick=showOrdersView;
+$("orders-refresh").onclick=loadMyOrders;
 $("cart-open").onclick=()=>{
   $("cart-view").classList.remove("hidden");
   $("payment-view").classList.add("hidden");
@@ -259,6 +343,8 @@ onAuthStateChanged(auth, async user => {
   currentUser = user;
   cart = [];
   $("login-open").classList.toggle("hidden", !!user);
+  $("member-tabs").classList.toggle("hidden", !user);
+  showShopView();
   $("logout").classList.toggle("hidden", !user);
   $("user-label").textContent = user ? user.email : "";
   updateCart();
