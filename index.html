@@ -15,6 +15,10 @@
     <div class="header-actions">
       <span id="user-label" class="user-label"></span>
       <button id="login-open" class="button button-ghost">Anmelden</button>
+      <nav id="member-tabs" class="member-tabs hidden" aria-label="Mitgliederbereich">
+        <button id="shop-tab" class="member-tab active" type="button">Shop</button>
+        <button id="orders-tab" class="member-tab" type="button">Meine Bestellungen</button>
+      </nav>
       <button id="logout" class="button button-ghost hidden">Abmelden</button>
       <button id="cart-open" class="button button-dark">Warenkorb <span id="cart-count" class="count">0</span></button>
     </div>
@@ -33,7 +37,7 @@
       </div>
     </section>
 
-    <section class="shop-section">
+    <section id="shop-section" class="shop-section">
       <div class="section-heading">
         <div><p class="eyebrow">PRODUKTÜBERSICHT</p><h2>Shop</h2></div>
         <label class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Produkte suchen …"></label>
@@ -51,7 +55,7 @@
         <button id="next-page" class="button button-ghost" disabled>Weiter →</button>
       </div>
     </section>
-  </main>
+  <section id="orders-section" class="orders-section hidden">\n    <div class="orders-heading"><div><p class="eyebrow">MITGLIEDERBEREICH</p><h2>Meine Bestellungen</h2></div><button id="orders-refresh" class="button button-ghost" type="button">Aktualisieren</button></div>\n    <div class="orders-disclaimer"><strong>Hinweis zur Zahlungsprüfung</strong><p>Alle Zahlungen werden manuell geprüft. Bis deine Zahlung zugeordnet und bestätigt wurde, kann es etwas dauern. Der Zahlungsstatus deiner Bestellung wird anschließend aktualisiert.</p></div>\n    <div id="orders-list" class="orders-list"><div class="loading">Bestellungen werden geladen …</div></div>\n  </section>\n  </main>
 
   <footer><span>Vereins-Shop</span><span>Nur für Vereinsmitglieder</span></footer>
 
@@ -108,6 +112,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=3"></script>
+  <script type="module" src="app.js?v=4"></script>
 </body>
 </html>
