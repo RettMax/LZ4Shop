@@ -2,11 +2,30 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     function signedIn() { return request.auth != null; }
+    function adminDoc() {
+      return get(/databases/$(database)/documents/admins/$(request.auth.uid)).data;
+    }
+    function can(permission) {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && adminDoc()[permission] == true;
+    }
 
-    // Mitglieder dürfen aktive Shopdaten lesen, aber nicht verändern.
-    match /products/{productId} {
-      allow read: if signedIn() && resource.data.active == true;
+    match /admins/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
       allow write: if false;
+    }
+
+    match /users/{userId} {
+      allow read: if signedIn() && request.auth.uid == userId;
+      allow write: if false;
+    }
+
+    match /products/{productId} {
+      allow read: if signedIn() && (resource.data.active == true || can('manageProducts'));
+      allow update: if can('manageProducts')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
+        && request.resource.data.active is bool;
+      allow create, delete: if false;
     }
     match /categories/{categoryId} {
       allow read: if signedIn() && resource.data.active == true;
@@ -16,16 +35,9 @@ service cloud.firestore {
       allow read: if signedIn();
       allow write: if false;
     }
-
-
-    // Jeder Benutzer darf ausschließlich den eigenen Warenkorb synchronisieren.
     match /carts/{userId} {
-      allow read, create, update, delete: if signedIn()
-        && request.auth.uid == userId;
+      allow read, create, update, delete: if signedIn() && request.auth.uid == userId;
     }
-
-    // Mitglieder dürfen Bestellungen ausschließlich für das eigene Konto anlegen/lesen.
-    // Statusänderungen bleiben Administratoren bzw. einer sicheren Backend-Funktion vorbehalten.
     match /orders/{orderId} {
       allow create: if signedIn()
         && request.resource.data.keys().hasAll([
@@ -42,9 +54,11 @@ service cloud.firestore {
         && request.resource.data.status == "eingegangen"
         && request.resource.data.paymentStatus == "offen"
         && request.resource.data.createdAt == request.time;
-
-      allow read: if signedIn() && resource.data.userId == request.auth.uid;
-      allow update, delete: if false;
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || can('viewOrders'));
+      allow update: if can('manageOrders')
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+        && request.resource.data.status in ['eingegangen','in_bearbeitung','versendet','abgeschlossen','storniert'];
+      allow delete: if false;
     }
   }
 }
