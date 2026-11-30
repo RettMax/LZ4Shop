@@ -3,7 +3,8 @@ name: Deploy Vereins-Shop
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
   workflow_dispatch:
 
 permissions:
@@ -52,5 +53,5 @@ jobs:
           path: .
 
       - name: Website veröffentlichen
-  id: deployment
-  uses: actions/deploy-pages@v4
+        id: deployment
+        uses: actions/deploy-pages@v4
