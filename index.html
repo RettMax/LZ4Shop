@@ -74,13 +74,38 @@
 
   <dialog id="cart-dialog" class="dialog cart-dialog">
     <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Schließen">×</button></form>
-    <p class="eyebrow">DEINE AUSWAHL</p><h2>Warenkorb</h2>
-    <div id="cart-items"></div>
-    <div class="cart-total"><span>Gesamtsumme</span><strong id="cart-total">0,00 €</strong></div>
-    <div class="batch-summary"><strong id="cart-batch-title">Sammelbestellung</strong><span id="cart-batch-date">Bestelldaten werden geladen …</span></div>
-    <button id="place-order" class="button button-dark full-width">Bestellung verbindlich absenden</button>
-    <p id="order-message" class="form-error"></p>
-    <p class="tiny muted">Die Bestellung wird zunächst als unbezahlt gespeichert. Zahlungsinformationen können später ergänzt werden.</p>
+    <div id="cart-view">
+      <p class="eyebrow" id="cart-dialog-eyebrow">DEINE AUSWAHL</p><h2 id="cart-dialog-title">Warenkorb</h2>
+      <div id="cart-items"></div>
+      <div class="cart-total"><span>Gesamtsumme</span><strong id="cart-total">0,00 €</strong></div>
+      <div class="batch-summary"><strong id="cart-batch-title">Sammelbestellung</strong><span id="cart-batch-date">Bestelldaten werden geladen …</span></div>
+      <button id="place-order" class="button button-dark full-width">Bestellung verbindlich absenden</button>
+      <p id="order-message" class="form-error"></p>
+      <p class="tiny muted">Mit dem Absenden wird deine Bestellung verbindlich übermittelt. Die Zahlung erfolgt anschließend manuell per PayPal.</p>
+    </div>
+
+    <div id="payment-view" class="hidden">
+      <p class="eyebrow" id="cart-dialog-eyebrow-payment">ZAHLUNG</p>
+      <h2>Bestellung gespeichert</h2>
+      <p class="muted">Vielen Dank für deine Bestellung! Bitte überweise den offenen Betrag an die folgende PayPal-Adresse.</p>
+      <div class="payment-total">
+        <span class="tiny muted">ZU ÜBERWEISENDER BETRAG</span>
+        <strong id="payment-total">0,00 €</strong>
+      </div>
+      <div class="payment-detail">
+        <span>PayPal-Adresse</span>
+        <strong id="payment-email">Wird geladen …</strong>
+        <button id="payment-email-copy" class="button button-ghost full-width" type="button">PayPal-Adresse kopieren</button>
+      </div>
+      <div class="payment-detail">
+        <span>Verwendungszweck / Bestellnummer</span>
+        <strong id="payment-order-number" class="order-number">—</strong>
+        <button id="payment-order-copy" class="button button-dark full-width" type="button">Bestellnummer kopieren</button>
+      </div>
+      <p id="payment-warning" class="notice hidden">Die PayPal-Adresse ist noch nicht in den Shop-Einstellungen hinterlegt. Bitte kontaktiere den Vereinsadministrator.</p>
+      <p class="tiny muted">Bitte gib die Bestellnummer exakt als Mitteilung/Verwendungszweck bei PayPal an. Deine Bestellung bleibt bis zur manuellen Zahlungsbestätigung als unbezahlt markiert.</p>
+      <button id="payment-done" class="button button-ghost full-width" type="button">Fertig</button>
+    </div>
   </dialog>
 
   <script type="module" src="app.js"></script>
