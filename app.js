@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, serverTimestamp, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -18,6 +18,7 @@ let currentUser = null;
 let batchSettings = null;
 let selectedProduct = null;
 let lastOrder = null;
+let unsubscribeCart = null;
 
 const $ = id => document.getElementById(id);
 const money = value => new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(Number(value)||0);
@@ -29,6 +30,43 @@ const dateText = value => {
 };
 
 function showNotice(message) { $("notice").textContent = message; $("notice").classList.remove("hidden"); }
+
+function cleanCartItems(items) {
+  if (!Array.isArray(items)) return [];
+  return items.filter(x => x && typeof x.productId === "string" && typeof x.size === "string")
+    .map(x => ({
+      productId: x.productId,
+      name: String(x.name || "Produkt"),
+      price: Math.max(0, Number(x.price) || 0),
+      size: x.size,
+      quantity: Math.max(1, Math.min(99, Math.floor(Number(x.quantity) || 1)))
+    }));
+}
+
+function startCartSync(user) {
+  if (unsubscribeCart) unsubscribeCart();
+  const cartRef = doc(db, "carts", user.uid);
+  unsubscribeCart = onSnapshot(cartRef, snapshot => {
+    cart = snapshot.exists() ? cleanCartItems(snapshot.data().items) : [];
+    updateCart();
+  }, error => {
+    console.error("Warenkorb-Synchronisierung fehlgeschlagen:", error);
+    showNotice("Dein gespeicherter Warenkorb konnte nicht geladen werden. Bitte prüfe die Firestore-Regeln.");
+  });
+}
+
+async function persistCart() {
+  if (!currentUser) return;
+  try {
+    await setDoc(doc(db, "carts", currentUser.uid), {
+      items: cleanCartItems(cart),
+      updatedAt: serverTimestamp()
+    });
+  } catch (error) {
+    console.error("Warenkorb konnte nicht gespeichert werden:", error);
+    showNotice("Deine Warenkorbänderung konnte nicht gespeichert werden. Bitte prüfe die Firestore-Regeln.");
+  }
+}
 
 async function loadShopData() {
   try {
@@ -113,7 +151,7 @@ function openProduct(id) {
     const size=$("chosen-size").value, qty=Math.max(1,Math.min(99,Number($("chosen-qty").value)||1));
     const existing=cart.find(x=>x.productId===p.id&&x.size===size);
     if(existing) existing.quantity+=qty; else cart.push({productId:p.id,name:p.name,price:Number(p.price)||0,size,quantity:qty});
-    updateCart(); $("product-dialog").close();
+    updateCart(); void persistCart(); $("product-dialog").close();
   });
 }
 
@@ -123,9 +161,9 @@ function updateCart() {
   $("cart-items").innerHTML = cart.length ? cart.map((x,i)=>`
     <div class="cart-line"><div><strong>${safe(x.name)}</strong><small>Größe: ${safe(x.size)} · ${money(x.price)} pro Stück</small></div>
     <div class="cart-line-actions"><button data-minus="${i}" aria-label="Menge verringern">−</button><strong>${x.quantity}</strong><button data-plus="${i}" aria-label="Menge erhöhen">+</button><button data-remove="${i}" aria-label="Entfernen">×</button></div></div>`).join("") : '<p class="muted">Dein Warenkorb ist noch leer.</p>';
-  $("cart-items").querySelectorAll("[data-minus]").forEach(b=>b.onclick=()=>{cart[Number(b.dataset.minus)].quantity--;if(cart[Number(b.dataset.minus)].quantity<=0)cart.splice(Number(b.dataset.minus),1);updateCart();});
-  $("cart-items").querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>{cart[Number(b.dataset.plus)].quantity++;updateCart();});
-  $("cart-items").querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.remove),1);updateCart();});
+  $("cart-items").querySelectorAll("[data-minus]").forEach(b=>b.onclick=()=>{cart[Number(b.dataset.minus)].quantity--;if(cart[Number(b.dataset.minus)].quantity<=0)cart.splice(Number(b.dataset.minus),1);updateCart();void persistCart();});
+  $("cart-items").querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>{cart[Number(b.dataset.plus)].quantity++;updateCart();void persistCart();});
+  $("cart-items").querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.remove),1);updateCart();void persistCart();});
   $("place-order").disabled = !cart.length || !currentUser || batchSettings?.isOpen===false;
 }
 
@@ -182,6 +220,7 @@ async function submitOrder() {
     await setDoc(orderRef, order);
     lastOrder = { ...order, paypalEmail: batchSettings?.paypalEmail || "" };
     cart=[]; updateCart();
+    await persistCart();
     showPaymentScreen(lastOrder);
   } catch(error) {
     console.error(error); $("order-message").textContent="Die Bestellung konnte nicht gespeichert werden. Bitte versuche es erneut.";
@@ -213,14 +252,22 @@ $("login-form").addEventListener("submit",async e=>{
 $("logout").onclick=()=>signOut(auth);
 
 onAuthStateChanged(auth, async user => {
+  if (unsubscribeCart) {
+    unsubscribeCart();
+    unsubscribeCart = null;
+  }
   currentUser = user;
+  cart = [];
   $("login-open").classList.toggle("hidden", !!user);
   $("logout").classList.toggle("hidden", !user);
   $("user-label").textContent = user ? user.email : "";
   updateCart();
   if (user) {
+    startCartSync(user);
     await loadShopData();
   } else {
+    products = [];
+    categories = [];
     $("product-grid").innerHTML = '<div class="empty-state">Bitte melde dich an, um den Shop zu nutzen.</div>';
     $("batch-title").textContent = "Mitgliederbereich";
     $("batch-deadline").textContent = "Bitte anmelden";
