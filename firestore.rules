@@ -1,0 +1,32 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+
+    // Mitglieder dürfen aktive Shopdaten lesen, aber nicht verändern.
+    match /products/{productId} {
+      allow read: if signedIn() && resource.data.active == true;
+      allow write: if false;
+    }
+    match /categories/{categoryId} {
+      allow read: if signedIn() && resource.data.active == true;
+      allow write: if false;
+    }
+    match /settings/{settingId} {
+      allow read: if signedIn();
+      allow write: if false;
+    }
+
+    // Bestellungen: Mitglieder können nur eigene Bestellungen anlegen/lesen.
+    // Änderungen und Statuspflege erfolgen später über eine sichere Admin-Funktion.
+    match /orders/{orderId} {
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userEmail == request.auth.token.email
+        && request.resource.data.status == "eingegangen"
+        && request.resource.data.paymentStatus == "offen";
+      allow read: if signedIn() && resource.data.userId == request.auth.uid;
+      allow update, delete: if false;
+    }
+  }
+}

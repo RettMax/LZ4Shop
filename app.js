@@ -1,0 +1,185 @@
+// Firebase-Konfiguration in firebaseConfig eintragen (Firebase Console > Projekteinstellungen).
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getFirestore, collection, getDocs, doc, getDoc, addDoc, serverTimestamp, query, where, orderBy } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "DEIN_API_KEY",
+  authDomain: "DEIN_PROJEKT.firebaseapp.com",
+  projectId: "DEIN_PROJEKT",
+  storageBucket: "DEIN_PROJEKT.appspot.com",
+  messagingSenderId: "DEINE_SENDER_ID",
+  appId: "DEINE_APP_ID"
+};
+
+const PAGE_SIZE = 8;
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+let products = [];
+let categories = [];
+let activeCategory = "all";
+let currentPage = 1;
+let cart = [];
+let currentUser = null;
+let batchSettings = null;
+let selectedProduct = null;
+
+const $ = id => document.getElementById(id);
+const money = value => new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(Number(value)||0);
+const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const dateText = value => {
+  if (!value) return "Noch nicht festgelegt";
+  const date = value.toDate ? value.toDate() : new Date(value);
+  return Number.isNaN(date.getTime()) ? "Noch nicht festgelegt" : new Intl.DateTimeFormat("de-DE",{dateStyle:"long"}).format(date);
+};
+
+function showNotice(message) { $("notice").textContent = message; $("notice").classList.remove("hidden"); }
+function hideNotice() { $("notice").classList.add("hidden"); }
+
+async function loadShopData() {
+  try {
+    const [productSnap, categorySnap, settingsSnap] = await Promise.all([
+      getDocs(query(collection(db,"products"), where("active","==",true))),
+      getDocs(query(collection(db,"categories"), where("active","==",true))),
+      getDoc(doc(db,"settings","shop"))
+    ]);
+    products = productSnap.docs.map(d => ({id:d.id,...d.data()}));
+    categories = categorySnap.docs.map(d => ({id:d.id,...d.data()})).sort((a,b)=>(a.sortOrder||0)-(b.sortOrder||0));
+    batchSettings = settingsSnap.exists() ? settingsSnap.data() : {};
+    renderCategories(); renderProducts(); renderBatch();
+    if (!products.length) showNotice("Der Shop ist eingerichtet, aber es sind noch keine aktiven Produkte in Firestore hinterlegt.");
+  } catch (error) {
+    console.error(error);
+    showNotice("Die Shop-Daten konnten nicht geladen werden. Prüfe deine Firebase-Konfiguration und die Firestore-Regeln.");
+    $("product-grid").innerHTML = '<div class="empty-state">Keine Verbindung zur Produktdatenbank.</div>';
+  }
+}
+
+function renderBatch() {
+  const title = batchSettings?.title || "Nächste Sammelbestellung";
+  const deadline = dateText(batchSettings?.orderDeadline);
+  const delivery = dateText(batchSettings?.estimatedDelivery);
+  $("batch-title").textContent = title;
+  $("batch-deadline").textContent = `Bestellschluss: ${deadline}`;
+  $("cart-batch-title").textContent = title;
+  $("cart-batch-date").textContent = `Bestellschluss: ${deadline} · Voraussichtlicher Eingang: ${delivery}`;
+  const open = batchSettings?.isOpen !== false;
+  if (!open) showNotice("Aktuell ist keine Sammelbestellung geöffnet. Bestellungen sind momentan nicht möglich.");
+}
+
+function renderCategories() {
+  const nav = $("categories");
+  nav.innerHTML = `<button class="category ${activeCategory==="all"?"active":""}" data-category="all">Alle Produkte</button>` +
+    categories.map(c => `<button class="category ${activeCategory===c.id?"active":""}" data-category="${safe(c.id)}">${safe(c.name)}</button>`).join("");
+  nav.querySelectorAll("button").forEach(button => button.addEventListener("click", () => {
+    activeCategory = button.dataset.category; currentPage = 1; renderCategories(); renderProducts();
+  }));
+}
+
+function filteredProducts() {
+  const term = $("search").value.trim().toLowerCase();
+  return products.filter(p => (activeCategory==="all" || p.categoryId===activeCategory) &&
+    (!term || `${p.name||""} ${p.description||""}`.toLowerCase().includes(term)));
+}
+
+function renderProducts() {
+  const list = filteredProducts();
+  const pageCount = Math.max(1,Math.ceil(list.length/PAGE_SIZE));
+  currentPage = Math.min(currentPage,pageCount);
+  const visible = list.slice((currentPage-1)*PAGE_SIZE,currentPage*PAGE_SIZE);
+  $("product-grid").innerHTML = visible.length ? visible.map(p => `
+    <article class="product-card" data-id="${safe(p.id)}" tabindex="0" role="button" aria-label="Details zu ${safe(p.name)}">
+      <div class="product-image">${p.imageUrl ? `<img src="${safe(p.imageUrl)}" alt="${safe(p.name)}" loading="lazy">` : `<span class="product-placeholder">${safe((p.name||"V").slice(0,1).toUpperCase())}</span>`}</div>
+      <div class="product-info"><span class="product-category">${safe(categoryName(p.categoryId))}</span>
+      <h3 class="product-name">${safe(p.name)}</h3><p class="product-description">${safe(p.description||"")}</p>
+      <div class="product-bottom"><strong class="price">${money(p.price)}</strong><span class="details-link">Details ansehen →</span></div></div>
+    </article>`).join("") : '<div class="empty-state">Keine passenden Produkte gefunden.</div>';
+  $("product-grid").querySelectorAll(".product-card").forEach(card => {
+    const open = () => openProduct(card.dataset.id);
+    card.addEventListener("click",open); card.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open();}});
+  });
+  $("page-indicator").textContent = `Seite ${currentPage} von ${pageCount}`;
+  $("prev-page").disabled = currentPage<=1; $("next-page").disabled = currentPage>=pageCount;
+}
+function categoryName(id) { return categories.find(c=>c.id===id)?.name || "Allgemein"; }
+
+function openProduct(id) {
+  selectedProduct = products.find(p=>p.id===id); if (!selectedProduct) return;
+  const p = selectedProduct;
+  const sizes = Array.isArray(p.sizes) ? p.sizes : [];
+  $("product-detail").innerHTML = `
+    <div class="detail-image">${p.imageUrl?`<img src="${safe(p.imageUrl)}" alt="${safe(p.name)}">`:`<span class="product-placeholder">${safe((p.name||"V")[0])}</span>`}</div>
+    <span class="product-category">${safe(categoryName(p.categoryId))}</span><h2 class="detail-title">${safe(p.name)}</h2>
+    <p class="detail-description">${safe(p.description||"")}</p><div class="detail-price">${money(p.price)}</div>
+    <div class="product-options"><label>Größe<select id="chosen-size">${(sizes.length?sizes:["Einheitsgröße"]).map(s=>`<option value="${safe(s)}">${safe(s)}</option>`).join("")}</select></label>
+    <label>Anzahl<input id="chosen-qty" type="number" min="1" max="99" value="1"></label></div>
+    <button id="add-to-cart" class="button button-dark full-width">In den Warenkorb legen</button>`;
+  $("product-dialog").showModal();
+  $("add-to-cart").addEventListener("click",()=>{
+    if (!currentUser) { $("product-dialog").close(); $("login-dialog").showModal(); return; }
+    const size=$("chosen-size").value, qty=Math.max(1,Math.min(99,Number($("chosen-qty").value)||1));
+    const existing=cart.find(x=>x.productId===p.id&&x.size===size);
+    if(existing) existing.quantity+=qty; else cart.push({productId:p.id,name:p.name,price:Number(p.price)||0,size,quantity:qty});
+    updateCart(); $("product-dialog").close();
+  });
+}
+
+function updateCart() {
+  $("cart-count").textContent = cart.reduce((n,x)=>n+x.quantity,0);
+  $("cart-total").textContent = money(cart.reduce((n,x)=>n+x.price*x.quantity,0));
+  $("cart-items").innerHTML = cart.length ? cart.map((x,i)=>`
+    <div class="cart-line"><div><strong>${safe(x.name)}</strong><small>Größe: ${safe(x.size)} · ${money(x.price)} pro Stück</small></div>
+    <div class="cart-line-actions"><button data-minus="${i}" aria-label="Menge verringern">−</button><strong>${x.quantity}</strong><button data-plus="${i}" aria-label="Menge erhöhen">+</button><button data-remove="${i}" aria-label="Entfernen">×</button></div></div>`).join("") : '<p class="muted">Dein Warenkorb ist noch leer.</p>';
+  $("cart-items").querySelectorAll("[data-minus]").forEach(b=>b.onclick=()=>{cart[Number(b.dataset.minus)].quantity--;if(cart[Number(b.dataset.minus)].quantity<=0)cart.splice(Number(b.dataset.minus),1);updateCart();});
+  $("cart-items").querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>{cart[Number(b.dataset.plus)].quantity++;updateCart();});
+  $("cart-items").querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.remove),1);updateCart();});
+  $("place-order").disabled = !cart.length || !currentUser || batchSettings?.isOpen===false;
+}
+
+async function submitOrder() {
+  $("order-message").textContent="";
+  if (!currentUser) { $("cart-dialog").close(); $("login-dialog").showModal(); return; }
+  if (!cart.length) return;
+  if (batchSettings?.isOpen===false) { $("order-message").textContent="Die Sammelbestellung ist derzeit geschlossen."; return; }
+  $("place-order").disabled=true; $("place-order").textContent="Wird übermittelt …";
+  try {
+    const orderNumber = `VS-${Date.now().toString().slice(-8)}`;
+    const total = cart.reduce((n,x)=>n+x.price*x.quantity,0);
+    await addDoc(collection(db,"orders"),{
+      orderNumber, userId:currentUser.uid, userEmail:currentUser.email,
+      items:cart.map(x=>({...x})), total, currency:"EUR",
+      status:"eingegangen", paymentStatus:"offen",
+      batchId:batchSettings?.batchId||null, batchTitle:batchSettings?.title||"Sammelbestellung",
+      createdAt:serverTimestamp()
+    });
+    cart=[]; updateCart(); $("order-message").textContent=`Bestellung ${orderNumber} wurde gespeichert.`;
+    $("place-order").textContent="Bestellung abgesendet";
+  } catch(error) {
+    console.error(error); $("order-message").textContent="Die Bestellung konnte nicht gespeichert werden. Bitte versuche es erneut.";
+    $("place-order").disabled=false; $("place-order").textContent="Bestellung verbindlich absenden";
+  }
+}
+
+$("search").addEventListener("input",()=>{currentPage=1;renderProducts();});
+$("prev-page").onclick=()=>{currentPage--;renderProducts();};
+$("next-page").onclick=()=>{currentPage++;renderProducts();};
+$("login-open").onclick=()=>$("login-dialog").showModal();
+$("cart-open").onclick=()=>{$("order-message").textContent="";$("cart-dialog").showModal();updateCart();};
+$("place-order").onclick=submitOrder;
+$("login-form").addEventListener("submit",async e=>{
+  e.preventDefault(); $("login-error").textContent="";
+  try { await signInWithEmailAndPassword(auth,$("login-email").value,$("login-password").value); $("login-dialog").close(); }
+  catch(err) { $("login-error").textContent="Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort."; }
+});
+$("logout").onclick=()=>signOut(auth);
+
+onAuthStateChanged(auth,user=>{
+  currentUser=user;
+  $("login-open").classList.toggle("hidden",!!user);
+  $("logout").classList.toggle("hidden",!user);
+  $("user-label").textContent=user?user.email:"";
+  updateCart();
+});
+loadShopData();

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Vereins-Shop</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Vereins-Shop Startseite">
+      <span class="brand-mark">V</span><span>VEREINS<span class="muted-brand">SHOP</span></span>
+    </a>
+    <div class="header-actions">
+      <span id="user-label" class="user-label"></span>
+      <button id="login-open" class="button button-ghost">Anmelden</button>
+      <button id="logout" class="button button-ghost hidden">Abmelden</button>
+      <button id="cart-open" class="button button-dark">Warenkorb <span id="cart-count" class="count">0</span></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <p class="eyebrow">DER OFFIZIELLE VEREINS-SHOP</p>
+        <h1>Gemeinsam auftreten.<br><span>Verein zeigen.</span></h1>
+        <p class="hero-copy">Entdecke die Vereinskleidung und stelle deine Bestellung bequem online zusammen.</p>
+      </div>
+      <div class="hero-note">
+        <span class="status-dot"></span>
+        <div><strong id="batch-title">Nächste Sammelbestellung</strong><small id="batch-deadline">Bestellschluss wird geladen …</small></div>
+      </div>
+    </section>
+
+    <section class="shop-section">
+      <div class="section-heading">
+        <div><p class="eyebrow">PRODUKTÜBERSICHT</p><h2>Shop</h2></div>
+        <label class="search-wrap"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Produkte suchen …"></label>
+      </div>
+      <nav id="categories" class="category-nav" aria-label="Produktkategorien">
+        <button class="category active" data-category="all">Alle Produkte</button>
+      </nav>
+      <div id="notice" class="notice hidden"></div>
+      <div id="product-grid" class="product-grid">
+        <div class="loading">Produkte werden geladen …</div>
+      </div>
+      <div class="pagination">
+        <button id="prev-page" class="button button-ghost" disabled>← Zurück</button>
+        <span id="page-indicator">Seite 1</span>
+        <button id="next-page" class="button button-ghost" disabled>Weiter →</button>
+      </div>
+    </section>
+  </main>
+
+  <footer><span>Vereins-Shop</span><span>Nur für Vereinsmitglieder</span></footer>
+
+  <dialog id="login-dialog" class="dialog">
+    <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Schließen">×</button></form>
+    <p class="eyebrow">MITGLIEDERBEREICH</p><h2>Anmelden</h2>
+    <p class="muted">Melde dich mit deinem freigeschalteten Vereinskonto an.</p>
+    <form id="login-form" class="stack">
+      <label>E-Mail-Adresse<input id="login-email" type="email" autocomplete="username" required></label>
+      <label>Passwort<input id="login-password" type="password" autocomplete="current-password" required></label>
+      <button class="button button-dark" type="submit">Anmelden</button>
+      <p id="login-error" class="form-error"></p>
+    </form>
+  </dialog>
+
+  <dialog id="product-dialog" class="dialog product-dialog">
+    <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Schließen">×</button></form>
+    <div id="product-detail"></div>
+  </dialog>
+
+  <dialog id="cart-dialog" class="dialog cart-dialog">
+    <form method="dialog" class="dialog-close-row"><button class="icon-button" aria-label="Schließen">×</button></form>
+    <p class="eyebrow">DEINE AUSWAHL</p><h2>Warenkorb</h2>
+    <div id="cart-items"></div>
+    <div class="cart-total"><span>Gesamtsumme</span><strong id="cart-total">0,00 €</strong></div>
+    <div class="batch-summary"><strong id="cart-batch-title">Sammelbestellung</strong><span id="cart-batch-date">Bestelldaten werden geladen …</span></div>
+    <button id="place-order" class="button button-dark full-width">Bestellung verbindlich absenden</button>
+    <p id="order-message" class="form-error"></p>
+    <p class="tiny muted">Die Bestellung wird zunächst als unbezahlt gespeichert. Zahlungsinformationen können später ergänzt werden.</p>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
