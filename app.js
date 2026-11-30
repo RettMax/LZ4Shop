@@ -259,15 +259,25 @@ async function loadAdminData() {
 async function updateSelectedOrders() {
   if (!hasAdminPermission("manageOrders") || !selectedAdminOrders.size) return;
   const status=$("bulk-order-status").value;
+  const paymentStatus=$("bulk-payment-status").value;
+  if (!status && !paymentStatus) {
+    showNotice("Bitte wähle mindestens einen Status aus.");
+    return;
+  }
+  const changes={updatedAt:serverTimestamp()};
+  if (status) changes.status=status;
+  if (paymentStatus) changes.paymentStatus=paymentStatus;
   const ids=[...selectedAdminOrders];
   $("bulk-update-orders").disabled=true;
   try {
     for(let i=0;i<ids.length;i+=450) {
       const batch=writeBatch(db);
-      ids.slice(i,i+450).forEach(id=>batch.update(doc(db,"orders",id),{status,updatedAt:serverTimestamp()}));
+      ids.slice(i,i+450).forEach(id=>batch.update(doc(db,"orders",id),changes));
       await batch.commit();
     }
     selectedAdminOrders.clear();
+    $("bulk-order-status").value="";
+    $("bulk-payment-status").value="";
     await loadAdminData();
     showNotice(`${ids.length} Bestellungen wurden aktualisiert.`);
   } catch(error) {
@@ -346,15 +356,19 @@ async function loadMyOrders() {
 function showShopView() {
   $("shop-section").classList.remove("hidden");
   $("orders-section").classList.add("hidden");
+  $("admin-section").classList.add("hidden");
   $("shop-tab").classList.add("active");
   $("orders-tab").classList.remove("active");
+  $("admin-tab").classList.remove("active");
 }
 
 async function showOrdersView() {
   $("shop-section").classList.add("hidden");
   $("orders-section").classList.remove("hidden");
+  $("admin-section").classList.add("hidden");
   $("shop-tab").classList.remove("active");
   $("orders-tab").classList.add("active");
+  $("admin-tab").classList.remove("active");
   await loadMyOrders();
 }
 
