@@ -1,7 +1,6 @@
-// Firebase-Konfiguration in firebaseConfig eintragen (Firebase Console > Projekteinstellungen).
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, getDocs, doc, getDoc, addDoc, serverTimestamp, query, where, orderBy } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, serverTimestamp, query, where } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -18,6 +17,7 @@ let cart = [];
 let currentUser = null;
 let batchSettings = null;
 let selectedProduct = null;
+let lastOrder = null;
 
 const $ = id => document.getElementById(id);
 const money = value => new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(Number(value)||0);
@@ -29,7 +29,6 @@ const dateText = value => {
 };
 
 function showNotice(message) { $("notice").textContent = message; $("notice").classList.remove("hidden"); }
-function hideNotice() { $("notice").classList.add("hidden"); }
 
 async function loadShopData() {
   try {
@@ -58,8 +57,7 @@ function renderBatch() {
   $("batch-deadline").textContent = `Bestellschluss: ${deadline}`;
   $("cart-batch-title").textContent = title;
   $("cart-batch-date").textContent = `Bestellschluss: ${deadline} · Voraussichtlicher Eingang: ${delivery}`;
-  const open = batchSettings?.isOpen !== false;
-  if (!open) showNotice("Aktuell ist keine Sammelbestellung geöffnet. Bestellungen sind momentan nicht möglich.");
+  if (batchSettings?.isOpen === false) showNotice("Aktuell ist keine Sammelbestellung geöffnet. Bestellungen sind momentan nicht möglich.");
 }
 
 function renderCategories() {
@@ -131,6 +129,30 @@ function updateCart() {
   $("place-order").disabled = !cart.length || !currentUser || batchSettings?.isOpen===false;
 }
 
+function showPaymentScreen(order) {
+  $("cart-view").classList.add("hidden");
+  $("payment-view").classList.remove("hidden");
+  $("payment-total").textContent = money(order.total);
+  $("payment-email").textContent = order.paypalEmail || "PayPal-Adresse noch nicht hinterlegt";
+  $("payment-order-number").textContent = order.orderNumber;
+  $("payment-email-copy").disabled = !order.paypalEmail;
+  $("payment-warning").classList.toggle("hidden", !!order.paypalEmail);
+  $("cart-dialog-title").textContent = "Bestellung gespeichert";
+  $("cart-dialog-eyebrow").textContent = "ZAHLUNG";
+}
+
+async function copyText(value, button, successText) {
+  if (!value) return;
+  try {
+    await navigator.clipboard.writeText(value);
+    const old = button.textContent;
+    button.textContent = successText;
+    setTimeout(() => button.textContent = old, 1600);
+  } catch {
+    alert("Kopieren ist in diesem Browser nicht verfügbar. Bitte markiere den Text und kopiere ihn manuell.");
+  }
+}
+
 async function submitOrder() {
   $("order-message").textContent="";
   if (!currentUser) { $("cart-dialog").close(); $("login-dialog").showModal(); return; }
@@ -138,17 +160,20 @@ async function submitOrder() {
   if (batchSettings?.isOpen===false) { $("order-message").textContent="Die Sammelbestellung ist derzeit geschlossen."; return; }
   $("place-order").disabled=true; $("place-order").textContent="Wird übermittelt …";
   try {
-    const orderNumber = `VS-${Date.now().toString().slice(-8)}`;
     const total = cart.reduce((n,x)=>n+x.price*x.quantity,0);
-    await addDoc(collection(db,"orders"),{
+    const orderRef = doc(collection(db,"orders"));
+    const orderNumber = `VS-${orderRef.id.toUpperCase()}`;
+    const order = {
       orderNumber, userId:currentUser.uid, userEmail:currentUser.email,
       items:cart.map(x=>({...x})), total, currency:"EUR",
       status:"eingegangen", paymentStatus:"offen",
       batchId:batchSettings?.batchId||null, batchTitle:batchSettings?.title||"Sammelbestellung",
       createdAt:serverTimestamp()
-    });
-    cart=[]; updateCart(); $("order-message").textContent=`Bestellung ${orderNumber} wurde gespeichert.`;
-    $("place-order").textContent="Bestellung abgesendet";
+    };
+    await setDoc(orderRef, order);
+    lastOrder = { ...order, paypalEmail: batchSettings?.paypalEmail || "" };
+    cart=[]; updateCart();
+    showPaymentScreen(lastOrder);
   } catch(error) {
     console.error(error); $("order-message").textContent="Die Bestellung konnte nicht gespeichert werden. Bitte versuche es erneut.";
     $("place-order").disabled=false; $("place-order").textContent="Bestellung verbindlich absenden";
@@ -159,8 +184,18 @@ $("search").addEventListener("input",()=>{currentPage=1;renderProducts();});
 $("prev-page").onclick=()=>{currentPage--;renderProducts();};
 $("next-page").onclick=()=>{currentPage++;renderProducts();};
 $("login-open").onclick=()=>$("login-dialog").showModal();
-$("cart-open").onclick=()=>{$("order-message").textContent="";$("cart-dialog").showModal();updateCart();};
+$("cart-open").onclick=()=>{
+  $("cart-view").classList.remove("hidden");
+  $("payment-view").classList.add("hidden");
+  $("cart-dialog-eyebrow").textContent="DEINE AUSWAHL";
+  $("cart-dialog-title").textContent="Warenkorb";
+  $("order-message").textContent="";
+  $("cart-dialog").showModal(); updateCart();
+};
 $("place-order").onclick=submitOrder;
+$("payment-email-copy").onclick=()=>copyText(lastOrder?.paypalEmail,$("payment-email-copy"),"Kopiert");
+$("payment-order-copy").onclick=()=>copyText(lastOrder?.orderNumber,$("payment-order-copy"),"Kopiert");
+$("payment-done").onclick=()=>{$("cart-dialog").close();$("cart-view").classList.remove("hidden");$("payment-view").classList.add("hidden");};
 $("login-form").addEventListener("submit",async e=>{
   e.preventDefault(); $("login-error").textContent="";
   try { await signInWithEmailAndPassword(auth,$("login-email").value,$("login-password").value); $("login-dialog").close(); }
@@ -168,23 +203,16 @@ $("login-form").addEventListener("submit",async e=>{
 });
 $("logout").onclick=()=>signOut(auth);
 
-
 onAuthStateChanged(auth, async user => {
   currentUser = user;
-
   $("login-open").classList.toggle("hidden", !!user);
   $("logout").classList.toggle("hidden", !user);
   $("user-label").textContent = user ? user.email : "";
-
   updateCart();
-
   if (user) {
-    // Erst nach erfolgreicher Anmeldung Firestore laden
     await loadShopData();
   } else {
-    $("product-grid").innerHTML =
-      '<div class="empty-state">Bitte melde dich an, um den Shop zu nutzen.</div>';
-
+    $("product-grid").innerHTML = '<div class="empty-state">Bitte melde dich an, um den Shop zu nutzen.</div>';
     $("batch-title").textContent = "Mitgliederbereich";
     $("batch-deadline").textContent = "Bitte anmelden";
   }
