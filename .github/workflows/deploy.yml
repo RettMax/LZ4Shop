@@ -59,8 +59,11 @@ jobs:
       - name: Website hochladen
         uses: actions/upload-pages-artifact@v4
         with:
+          name: github-pages
           path: .
 
       - name: Website veröffentlichen
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages
