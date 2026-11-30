@@ -54,7 +54,7 @@ service cloud.firestore {
         && request.resource.data.status == "eingegangen"
         && request.resource.data.paymentStatus == "offen"
         && request.resource.data.createdAt == request.time;
-      allow read: if signedIn() && (resource.data.userId == request.auth.uid || can('viewOrders'));
+      allow read: if signedIn() && (resource.data.userId == request.auth.uid || can('viewOrders') || can('manageOrders'));
       allow update: if can('manageOrders')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
         && request.resource.data.status in ['eingegangen','in_bearbeitung','versendet','abgeschlossen','storniert'];
