@@ -413,7 +413,8 @@ async function submitOrder() {
     const orderRef = doc(collection(db,"orders"));
     const orderNumber = `VS-${orderRef.id.toUpperCase()}`;
     const order = {
-      orderNumber, userId:currentUser.uid, userEmail:currentUser.email,\n      userName: await getMemberUserName(currentUser),
+      orderNumber, userId:currentUser.uid, userEmail:currentUser.email,
+      userName: await getMemberUserName(currentUser),
       items:cart.map(x=>({...x})), total, currency:"EUR",
       status:"eingegangen", paymentStatus:"offen",
       batchId:batchSettings?.batchId||null, batchTitle:batchSettings?.title||"Sammelbestellung",
@@ -435,7 +436,9 @@ $("prev-page").onclick=()=>{currentPage--;renderProducts();};
 $("next-page").onclick=()=>{currentPage++;renderProducts();};
 $("login-open").onclick=()=>$("login-dialog").showModal();
 $("shop-tab").onclick=showShopView;
-$("orders-tab").onclick=showOrdersView;\n$("admin-tab").onclick=showAdminView;\n$("bulk-update-orders").onclick=updateSelectedOrders;
+$("orders-tab").onclick=showOrdersView;
+$("admin-tab").onclick=showAdminView;
+$("bulk-update-orders").onclick=updateSelectedOrders;
 $("orders-refresh").onclick=loadMyOrders;
 $("cart-open").onclick=()=>{
   $("cart-view").classList.remove("hidden");
