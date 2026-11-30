@@ -9,16 +9,10 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
-  deploy:
+  build:
     runs-on: ubuntu-latest
-
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
       - name: Repository auschecken
@@ -46,15 +40,9 @@ jobs:
 
       - name: Firebase-Datei überprüfen
         run: |
-          echo "Arbeitsverzeichnis:"
-          pwd
-          echo "Datei vorhanden?"
-          ls -la firebase-config.js
-          echo "Dateiinhalt (API-Key ausgeblendet):"
-          sed -E 's/(apiKey: ")[^"]+/\1GEHEIM/' firebase-config.js
-
-      - name: Pages konfigurieren
-        uses: actions/configure-pages@v5
+          test -s firebase-config.js
+          test -f index.html
+          echo "Firebase-Konfiguration erfolgreich erstellt."
 
       - name: Website hochladen
         uses: actions/upload-pages-artifact@v4
@@ -62,6 +50,20 @@ jobs:
           name: github-pages
           path: .
 
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+
+    permissions:
+      actions: read
+      pages: write
+      id-token: write
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - name: Website veröffentlichen
         id: deployment
         uses: actions/deploy-pages@v4
