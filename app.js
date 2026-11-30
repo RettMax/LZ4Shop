@@ -485,6 +485,9 @@ onAuthStateChanged(auth, async user => {
   showShopView();
   $("logout").classList.toggle("hidden", !user);
   $("user-label").textContent = user ? user.email : "";
+  $("welcome-title").textContent = user
+    ? `Willkommen, ${await getMemberUserName(user)}`
+    : "Hallo, liebes Löschzug-Mitglied";
   updateCart();
   if (user) {
     await loadAdminPermissions(user);
