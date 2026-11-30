@@ -424,7 +424,7 @@ $("prev-page").onclick=()=>{currentPage--;renderProducts();};
 $("next-page").onclick=()=>{currentPage++;renderProducts();};
 $("login-open").onclick=()=>$("login-dialog").showModal();
 $("shop-tab").onclick=showShopView;
-$("orders-tab").onclick=showOrdersView;
+$("orders-tab").onclick=showOrdersView;\n$("admin-tab").onclick=showAdminView;\n$("bulk-update-orders").onclick=updateSelectedOrders;
 $("orders-refresh").onclick=loadMyOrders;
 $("cart-open").onclick=()=>{
   $("cart-view").classList.remove("hidden");
