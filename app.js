@@ -230,7 +230,7 @@ async function loadAdminData() {
   } else {
     $("admin-product-panel").classList.add("hidden");
   }
-  if (hasAdminPermission("viewOrders")) {
+  if (hasAdminPermission("viewOrders") || hasAdminPermission("manageOrders")) {
     try {
       const snap=await getDocs(collection(db,"orders"));
       const orders=snap.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.createdAt?.toMillis?.()||0)-(x.createdAt?.toMillis?.()||0));
