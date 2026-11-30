@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, serverTimestamp, query, where, onSnapshot } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, serverTimestamp, query, where, onSnapshot, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -19,6 +19,8 @@ let batchSettings = null;
 let selectedProduct = null;
 let lastOrder = null;
 let unsubscribeCart = null;
+let adminPermissions = {manageProducts:false,viewOrders:false,manageOrders:false};
+let selectedAdminOrders = new Set();
 
 const $ = id => document.getElementById(id);
 const money = value => new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(Number(value)||0);
@@ -28,6 +30,29 @@ const dateText = value => {
   const date = value.toDate ? value.toDate() : new Date(value);
   return Number.isNaN(date.getTime()) ? "Noch nicht festgelegt" : new Intl.DateTimeFormat("de-DE",{dateStyle:"long"}).format(date);
 };
+
+function hasAdminPermission(permission) { return adminPermissions[permission] === true; }
+
+async function loadAdminPermissions(user) {
+  adminPermissions = {manageProducts:false,viewOrders:false,manageOrders:false};
+  if (!user) return;
+  try {
+    const snap = await getDoc(doc(db,"admins",user.uid));
+    if (snap.exists()) {
+      const data = snap.data();
+      adminPermissions = {
+        manageProducts: data.manageProducts === true,
+        viewOrders: data.viewOrders === true,
+        manageOrders: data.manageOrders === true
+      };
+    }
+  } catch (error) {
+    console.error("Adminberechtigungen konnten nicht geladen werden:",error);
+  }
+  const canSeeAdmin = Object.values(adminPermissions).some(Boolean);
+  $("admin-tab").classList.toggle("hidden",!canSeeAdmin);
+  $("admin-section").classList.add("hidden");
+}
 
 function showNotice(message) { $("notice").textContent = message; $("notice").classList.remove("hidden"); }
 
@@ -167,6 +192,91 @@ function updateCart() {
   $("place-order").disabled = !cart.length || !currentUser || batchSettings?.isOpen===false;
 }
 
+function showAdminView() {
+  $("shop-section").classList.add("hidden");
+  $("orders-section").classList.add("hidden");
+  $("admin-section").classList.remove("hidden");
+  $("shop-tab").classList.remove("active");
+  $("orders-tab").classList.remove("active");
+  $("admin-tab").classList.add("active");
+  loadAdminData();
+}
+
+async function loadAdminData() {
+  const productArea = $("admin-products");
+  const orderArea = $("admin-orders");
+  if (hasAdminPermission("manageProducts")) {
+    try {
+      const snap = await getDocs(collection(db,"products"));
+      const allProducts = snap.docs.map(d=>({id:d.id,...d.data()}));
+      productArea.innerHTML = allProducts.length ? allProducts.map(p=>`
+        <div class="admin-row">
+          <div><strong>${safe(p.name || p.id)}</strong><small>${safe(p.id)} · ${p.active===true?"Online":"Offline"}</small></div>
+          <label class="toggle-label"><input type="checkbox" data-product-toggle="${safe(p.id)}" ${p.active===true?"checked":""}> <span>${p.active===true?"Online":"Offline"}</span></label>
+        </div>`).join("") : '<p class="muted">Keine Produkte vorhanden.</p>';
+      productArea.querySelectorAll("[data-product-toggle]").forEach(input=>input.addEventListener("change",async()=>{
+        input.disabled=true;
+        try {
+          await updateDoc(doc(db,"products",input.dataset.productToggle),{active:input.checked});
+          const label=input.parentElement.querySelector("span");
+          label.textContent=input.checked?"Online":"Offline";
+          await loadShopData();
+        } catch(error) {
+          console.error(error); input.checked=!input.checked;
+          showNotice("Produktstatus konnte nicht geändert werden. Prüfe die Firestore-Regeln.");
+        } finally { input.disabled=false; }
+      }));
+    } catch(error) { console.error(error); productArea.innerHTML='<p class="notice">Produkte konnten nicht geladen werden.</p>'; }
+  } else {
+    $("admin-product-panel").classList.add("hidden");
+  }
+  if (hasAdminPermission("viewOrders")) {
+    try {
+      const snap=await getDocs(collection(db,"orders"));
+      const orders=snap.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.createdAt?.toMillis?.()||0)-(x.createdAt?.toMillis?.()||0));
+      orderArea.innerHTML=orders.length?orders.map(o=>`
+        <article class="admin-order">
+          <label class="admin-order-select"><input type="checkbox" data-admin-order="${safe(o.id)}" ${selectedAdminOrders.has(o.id)?"checked":""} ${hasAdminPermission("manageOrders")?"":"disabled"}></label>
+          <div class="admin-order-main">
+            <div class="admin-order-top"><div><strong>${safe(o.orderNumber||o.id)}</strong><small>${safe(o.userName||o.userEmail||"Mitglied unbekannt")} · ${formatOrderDate(o.createdAt)}</small></div><strong>${money(o.total)}</strong></div>
+            <div class="admin-order-meta"><span>Status: ${safe(orderStatusLabel(o.status))}</span><span>Zahlung: ${safe(orderStatusLabel(o.paymentStatus))}</span></div>
+            <div class="admin-order-items">${(o.items||[]).map(i=>safe(i.name)+" · "+safe(i.size)+" · "+(Number(i.quantity)||1)+"×").join("<br>")}</div>
+          </div>
+        </article>`).join(""):'<div class="empty-state">Noch keine Bestellungen vorhanden.</div>';
+      orderArea.querySelectorAll("[data-admin-order]").forEach(input=>input.addEventListener("change",()=>{
+        if(input.checked) selectedAdminOrders.add(input.dataset.adminOrder); else selectedAdminOrders.delete(input.dataset.adminOrder);
+        $("selected-order-count").textContent=String(selectedAdminOrders.size);
+        $("bulk-update-orders").disabled=!selectedAdminOrders.size;
+      }));
+      $("selected-order-count").textContent=String(selectedAdminOrders.size);
+      $("bulk-update-orders").disabled=!selectedAdminOrders.size || !hasAdminPermission("manageOrders");
+    } catch(error) { console.error(error); orderArea.innerHTML='<p class="notice">Bestellungen konnten nicht geladen werden. Prüfe die Firestore-Regeln.</p>'; }
+  } else {
+    $("admin-orders-panel").classList.add("hidden");
+  }
+}
+
+async function updateSelectedOrders() {
+  if (!hasAdminPermission("manageOrders") || !selectedAdminOrders.size) return;
+  const status=$("bulk-order-status").value;
+  const ids=[...selectedAdminOrders];
+  $("bulk-update-orders").disabled=true;
+  try {
+    for(let i=0;i<ids.length;i+=450) {
+      const batch=writeBatch(db);
+      ids.slice(i,i+450).forEach(id=>batch.update(doc(db,"orders",id),{status,updatedAt:serverTimestamp()}));
+      await batch.commit();
+    }
+    selectedAdminOrders.clear();
+    await loadAdminData();
+    showNotice(`${ids.length} Bestellungen wurden aktualisiert.`);
+  } catch(error) {
+    console.error(error);
+    showNotice("Die Statusänderung ist fehlgeschlagen. Prüfe deine Adminberechtigung und die Firestore-Regeln.");
+    await loadAdminData();
+  }
+}
+
 function formatOrderDate(value) {
   if (!value) return "Datum wird geladen";
   const date = value.toDate ? value.toDate() : new Date(value);
@@ -281,7 +391,7 @@ async function copyText(value, button, successText) {
   }
 }
 
-async function submitOrder() {
+async function getMemberUserName(user) {\n  try { const snap=await getDoc(doc(db,"users",user.uid)); const name=snap.exists()?String(snap.data().username||"").trim():""; if(name) return name; } catch(error) { console.warn("Benutzername konnte nicht geladen werden:",error); }\n  return user.email ? user.email.split("@")[0] : "Unbekannt";\n}\n\nasync function submitOrder() {
   $("order-message").textContent="";
   if (!currentUser) { $("cart-dialog").close(); $("login-dialog").showModal(); return; }
   if (!cart.length) return;
@@ -292,7 +402,7 @@ async function submitOrder() {
     const orderRef = doc(collection(db,"orders"));
     const orderNumber = `VS-${orderRef.id.toUpperCase()}`;
     const order = {
-      orderNumber, userId:currentUser.uid, userEmail:currentUser.email,
+      orderNumber, userId:currentUser.uid, userEmail:currentUser.email,\n      userName: await getMemberUserName(currentUser),
       items:cart.map(x=>({...x})), total, currency:"EUR",
       status:"eingegangen", paymentStatus:"offen",
       batchId:batchSettings?.batchId||null, batchTitle:batchSettings?.title||"Sammelbestellung",
