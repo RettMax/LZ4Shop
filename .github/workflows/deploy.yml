@@ -13,9 +13,6 @@ permissions:
 
 jobs:
   deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
 
     steps:
@@ -42,7 +39,7 @@ jobs:
           };
           EOF
 
-      - name: GitHub Pages konfigurieren
+      - name: Pages konfigurieren
         uses: actions/configure-pages@v5
 
       - name: Website hochladen
@@ -51,5 +48,4 @@ jobs:
           path: .
 
       - name: Website veröffentlichen
-        id: deployment
         uses: actions/deploy-pages@v4
