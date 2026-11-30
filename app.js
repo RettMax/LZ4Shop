@@ -459,6 +459,7 @@ onAuthStateChanged(auth, async user => {
   $("user-label").textContent = user ? user.email : "";
   updateCart();
   if (user) {
+    await loadAdminPermissions(user);
     startCartSync(user);
     await loadShopData();
   } else {
