@@ -67,9 +67,20 @@
       <div><p class="eyebrow">VERWALTUNG</p><h2>Adminbereich</h2></div>
     </div>
     <section id="admin-product-panel" class="admin-panel">
-      <h3>Produkte verwalten</h3>
-      <p class="muted">Produkte können hier online oder offline geschaltet werden.</p>
-      <div id="admin-products" class="admin-products"></div>
+      <section id="admin-create-product-panel">
+        <h3>Neues Produkt erstellen</h3>
+        <form id="create-product-form" class="admin-create-form">
+          <label>Produktname<input id="new-product-name" required maxlength="100"></label>
+          <label>Beschreibung<textarea id="new-product-description" rows="3" required></textarea></label>
+          <div class="admin-form-grid"><label>Preis in Euro<input id="new-product-price" type="number" min="0" step="0.01" required></label><label>Kategorie<select id="new-product-category"><option value="">Allgemein</option></select></label></div>
+          <label>Größen (kommagetrennt)<input id="new-product-sizes" placeholder="XS, S, M, L, XL"></label>
+          <label>Weitere Dropdown-Auswahlen <small>Eine Zeile pro Auswahl: Bezeichnung: Option 1, Option 2</small><textarea id="new-product-options" rows="3" placeholder="Farbe: Schwarz, Navy, Rot&#10;Druck: Brust, Rücken"></textarea></label>
+          <label>Produktfotos (JPG, PNG, WebP; max. 10 MB je Bild)<input id="new-product-images" type="file" accept="image/jpeg,image/png,image/webp" multiple required></label>
+          <label class="admin-check"><input id="new-product-active" type="checkbox" checked> Direkt im Shop online stellen</label>
+          <button id="create-product-submit" class="button button-dark" type="submit">Produkt erstellen</button>
+        </form>
+      </section>
+      <section id="admin-product-list-panel"><h3>Produkte online/offline schalten</h3><p class="muted">Produkte können hier online oder offline geschaltet werden.</p><div id="admin-products" class="admin-products"></div></section>
     </section>
     <section id="admin-orders-panel" class="admin-panel">
       <h3>Bestellungen verwalten</h3>
@@ -152,6 +163,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=9"></script>
+  <script type="module" src="app.js?v=10"></script>
 </body>
 </html>
