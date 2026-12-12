@@ -25,7 +25,12 @@ service cloud.firestore {
       allow update: if can('manageProducts')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active'])
         && request.resource.data.active is bool;
-      allow create, delete: if false;
+      allow create: if can("createProducts")
+        && request.resource.data.name is string && request.resource.data.name.size() > 0
+        && request.resource.data.price is number && request.resource.data.price >= 0
+        && request.resource.data.sizes is list && request.resource.data.images is list
+        && request.resource.data.createdBy == request.auth.uid;
+      allow delete: if false;
     }
     match /categories/{categoryId} {
       allow read: if signedIn() && resource.data.active == true;
