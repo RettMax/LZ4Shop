@@ -270,7 +270,7 @@ async function loadAdminData() {
           <div class="admin-order-main">
             <div class="admin-order-top"><div><strong>${safe(o.orderNumber||o.id)}</strong><small>${safe(o.userName||o.userEmail||"Mitglied unbekannt")} · ${formatOrderDate(o.createdAt)}</small></div><strong>${money(o.total)}</strong></div>
             <div class="admin-order-meta"><span>Status: ${safe(orderStatusLabel(o.status))}</span><span>Zahlung: ${safe(orderStatusLabel(o.paymentStatus))}</span></div>
-            <div class="admin-order-items">${(o.items||[]).map(i=>safe(i.name)+" · "+safe(i.size)+" · "+(Number(i.quantity)||1)+"×").join("<br>")}</div>
+            <div class="admin-order-items">${(o.items||[]).map(i=>safe(i.name)+" · "+safe(i.size)+(i.options&&Object.keys(i.options).length?" · "+Object.entries(i.options).map(([k,v])=>safe(k)+": "+safe(v)).join(", "):"")+" · "+(Number(i.quantity)||1)+"×").join("<br>")}</div>
           </div>
         </article>`).join(""):'<div class="empty-state">Noch keine Bestellungen vorhanden.</div>';
       orderArea.querySelectorAll("[data-admin-order]").forEach(input=>input.addEventListener("change",()=>{
@@ -360,7 +360,7 @@ async function loadMyOrders() {
       const items = Array.isArray(order.items) ? order.items : [];
       const itemMarkup = items.map(item => `
         <div class="order-item">
-          <span><strong>${safe(item.name || "Produkt")}</strong><small>Größe: ${safe(item.size || "—")} · ${Math.max(1,Number(item.quantity)||1)} × ${money(item.price)}</small></span>
+          <span><strong>${safe(item.name || "Produkt")}</strong><small>Größe: ${safe(item.size || "—")}${item.options&&Object.keys(item.options).length?" · "+Object.entries(item.options).map(([k,v])=>safe(k)+": "+safe(v)).join(", "):""} · ${Math.max(1,Number(item.quantity)||1)} × ${money(item.price)}</small></span>
           <strong>${money((Number(item.price)||0)*(Number(item.quantity)||1))}</strong>
         </div>`).join("");
       return `
