@@ -17,6 +17,7 @@ let cart = [];
 let currentUser = null;
 let batchSettings = null;
 let selectedProduct = null;
+let detailImageIndex = 0;
 let lastOrder = null;
 let unsubscribeCart = null;
 let adminPermissions = {manageProducts:false,createProducts:false,viewOrders:false,manageOrders:false};
