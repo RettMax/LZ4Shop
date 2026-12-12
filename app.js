@@ -1,6 +1,6 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
-import { getFirestore, collection, getDocs, doc, getDoc, setDoc, serverTimestamp, query, where, onSnapshot, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+import { getFirestore, collection, getDocs, doc, getDoc, setDoc, addDoc, serverTimestamp, query, where, onSnapshot, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -173,6 +173,7 @@ function openProduct(id) {
     <span class="product-category">${safe(categoryName(p.categoryId))}</span><h2 class="detail-title">${safe(p.name)}</h2>
     <p class="detail-description">${safe(p.description||"")}</p><div class="detail-price">${money(p.price)}</div>
     <div class="product-options"><label>Größe<select id="chosen-size">${(sizes.length?sizes:["Einheitsgröße"]).map(s=>`<option value="${safe(s)}">${safe(s)}</option>`).join("")}</select></label>
+    ${customOptions.map((option,i)=>`<label>${safe(option.name)}<select data-custom-option="${i}">${(option.values||[]).map(v=>`<option value="${safe(v)}">${safe(v)}</option>`).join("")}</select></label>`).join("")}
     <label>Anzahl<input id="chosen-qty" type="number" min="1" max="99" value="1"></label></div>
     <button id="add-to-cart" class="button button-dark full-width">In den Warenkorb legen</button>`;
   if(images.length>1){const move=step=>{detailImageIndex=(detailImageIndex+step+images.length)%images.length;$("detail-product-image").src=images[detailImageIndex];$("gallery-count").textContent=`${detailImageIndex+1} / ${images.length}`;};$("gallery-prev").onclick=()=>move(-1);$("gallery-next").onclick=()=>move(1);}
@@ -249,7 +250,6 @@ async function loadAdminData() {
           const label=input.parentElement.querySelector("span");
           label.textContent=input.checked?"Online":"Offline";
           await loadShopData();
-    $("new-product-category").innerHTML='<option value="">Allgemein</option>'+categories.map(c=>`<option value="${safe(c.id)}">${safe(c.name)}</option>`).join("");
         } catch(error) {
           console.error(error); input.checked=!input.checked;
           showNotice("Produktstatus konnte nicht geändert werden. Prüfe die Firestore-Regeln.");
@@ -524,6 +524,7 @@ onAuthStateChanged(auth, async user => {
     await loadAdminPermissions(user);
     startCartSync(user);
     await loadShopData();
+    $("new-product-category").innerHTML='<option value="">Allgemein</option>'+categories.map(c=>`<option value="${safe(c.id)}">${safe(c.name)}</option>`).join("");
   } else {
     products = [];
     categories = [];
