@@ -19,7 +19,7 @@ let batchSettings = null;
 let selectedProduct = null;
 let lastOrder = null;
 let unsubscribeCart = null;
-let adminPermissions = {manageProducts:false,viewOrders:false,manageOrders:false};
+let adminPermissions = {manageProducts:false,createProducts:false,viewOrders:false,manageOrders:false};
 let selectedAdminOrders = new Set();
 
 const $ = id => document.getElementById(id);
@@ -34,7 +34,7 @@ const dateText = value => {
 function hasAdminPermission(permission) { return adminPermissions[permission] === true; }
 
 async function loadAdminPermissions(user) {
-  adminPermissions = {manageProducts:false,viewOrders:false,manageOrders:false};
+  adminPermissions = {manageProducts:false,createProducts:false,viewOrders:false,manageOrders:false};
   if (!user) return;
   try {
     const snap = await getDoc(doc(db,"admins",user.uid));
@@ -42,6 +42,7 @@ async function loadAdminPermissions(user) {
       const data = snap.data();
       adminPermissions = {
         manageProducts: data.manageProducts === true,
+        createProducts: data.createProducts === true,
         viewOrders: data.viewOrders === true,
         manageOrders: data.manageOrders === true
       };
@@ -64,6 +65,7 @@ function cleanCartItems(items) {
       name: String(x.name || "Produkt"),
       price: Math.max(0, Number(x.price) || 0),
       size: x.size,
+      options: x.options && typeof x.options === "object" ? x.options : {},
       quantity: Math.max(1, Math.min(99, Math.floor(Number(x.quantity) || 1)))
     }));
 }
@@ -163,19 +165,24 @@ function openProduct(id) {
   selectedProduct = products.find(p=>p.id===id); if (!selectedProduct) return;
   const p = selectedProduct;
   const sizes = Array.isArray(p.sizes) ? p.sizes : [];
+  const images = Array.isArray(p.images) && p.images.length ? p.images : (p.imageUrl ? [p.imageUrl] : []);
+  const customOptions = Array.isArray(p.customOptions) ? p.customOptions : [];
+  detailImageIndex = 0;
   $("product-detail").innerHTML = `
-    <div class="detail-image">${p.imageUrl?`<img src="${safe(p.imageUrl)}" alt="${safe(p.name)}">`:`<span class="product-placeholder">${safe((p.name||"V")[0])}</span>`}</div>
+    <div class="detail-image product-gallery">${images.length?`<img id="detail-product-image" src="${safe(images[0])}" alt="${safe(p.name)}">`:`<span class="product-placeholder">${safe((p.name||"V")[0])}</span>`}${images.length>1?`<button type="button" class="gallery-arrow gallery-prev" id="gallery-prev">‹</button><button type="button" class="gallery-arrow gallery-next" id="gallery-next">›</button><span class="gallery-count" id="gallery-count">1 / ${images.length}</span>`:""}</div>
     <span class="product-category">${safe(categoryName(p.categoryId))}</span><h2 class="detail-title">${safe(p.name)}</h2>
     <p class="detail-description">${safe(p.description||"")}</p><div class="detail-price">${money(p.price)}</div>
     <div class="product-options"><label>Größe<select id="chosen-size">${(sizes.length?sizes:["Einheitsgröße"]).map(s=>`<option value="${safe(s)}">${safe(s)}</option>`).join("")}</select></label>
     <label>Anzahl<input id="chosen-qty" type="number" min="1" max="99" value="1"></label></div>
     <button id="add-to-cart" class="button button-dark full-width">In den Warenkorb legen</button>`;
+  if(images.length>1){const move=step=>{detailImageIndex=(detailImageIndex+step+images.length)%images.length;$("detail-product-image").src=images[detailImageIndex];$("gallery-count").textContent=`${detailImageIndex+1} / ${images.length}`;};$("gallery-prev").onclick=()=>move(-1);$("gallery-next").onclick=()=>move(1);}
   $("product-dialog").showModal();
   $("add-to-cart").addEventListener("click",()=>{
     if (!currentUser) { $("product-dialog").close(); $("login-dialog").showModal(); return; }
     const size=$("chosen-size").value, qty=Math.max(1,Math.min(99,Number($("chosen-qty").value)||1));
-    const existing=cart.find(x=>x.productId===p.id&&x.size===size);
-    if(existing) existing.quantity+=qty; else cart.push({productId:p.id,name:p.name,price:Number(p.price)||0,size,quantity:qty});
+    const options={};$("product-detail").querySelectorAll("[data-custom-option]").forEach(el=>{options[customOptions[Number(el.dataset.customOption)].name]=el.value;});
+    const existing=cart.find(x=>x.productId===p.id&&x.size===size&&JSON.stringify(x.options||{})===JSON.stringify(options));
+    if(existing) existing.quantity+=qty; else cart.push({productId:p.id,name:p.name,price:Number(p.price)||0,size,options,quantity:qty});
     updateCart(); void persistCart(); $("product-dialog").close();
   });
 }
@@ -184,12 +191,30 @@ function updateCart() {
   $("cart-count").textContent = cart.reduce((n,x)=>n+x.quantity,0);
   $("cart-total").textContent = money(cart.reduce((n,x)=>n+x.price*x.quantity,0));
   $("cart-items").innerHTML = cart.length ? cart.map((x,i)=>`
-    <div class="cart-line"><div><strong>${safe(x.name)}</strong><small>Größe: ${safe(x.size)} · ${money(x.price)} pro Stück</small></div>
+    <div class="cart-line"><div><strong>${safe(x.name)}</strong><small>Größe: ${safe(x.size)}${Object.entries(x.options||{}).map(([k,v])=>` · ${safe(k)}: ${safe(v)}`).join("")} · ${money(x.price)} pro Stück</small></div>
     <div class="cart-line-actions"><button data-minus="${i}" aria-label="Menge verringern">−</button><strong>${x.quantity}</strong><button data-plus="${i}" aria-label="Menge erhöhen">+</button><button data-remove="${i}" aria-label="Entfernen">×</button></div></div>`).join("") : '<p class="muted">Dein Warenkorb ist noch leer.</p>';
   $("cart-items").querySelectorAll("[data-minus]").forEach(b=>b.onclick=()=>{cart[Number(b.dataset.minus)].quantity--;if(cart[Number(b.dataset.minus)].quantity<=0)cart.splice(Number(b.dataset.minus),1);updateCart();void persistCart();});
   $("cart-items").querySelectorAll("[data-plus]").forEach(b=>b.onclick=()=>{cart[Number(b.dataset.plus)].quantity++;updateCart();void persistCart();});
   $("cart-items").querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.remove),1);updateCart();void persistCart();});
   $("place-order").disabled = !cart.length || !currentUser || batchSettings?.isOpen===false;
+}
+
+async function createAdminProduct(event) {
+  event.preventDefault();
+  if(!hasAdminPermission("createProducts")) return;
+  const form=$("create-product-form"), button=$("create-product-submit"), files=[...$("new-product-images").files];
+  if(!files.length || files.length>10){showNotice("Bitte 1 bis 10 Produktbilder auswählen.");return;}
+  if(files.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type)||f.size>10*1024*1024)){showNotice("Erlaubt sind JPG, PNG oder WebP bis jeweils 10 MB.");return;}
+  button.disabled=true;button.textContent="Bilder werden hochgeladen …";
+  try{
+    const images=[];
+    for(const file of files){const data=new FormData();data.append("file",file);data.append("upload_preset","lz4_products");const response=await fetch("https://api.cloudinary.com/v1_1/vuufugfy/image/upload",{method:"POST",body:data});const result=await response.json();if(!response.ok)throw new Error(result.error?.message||"Cloudinary Upload fehlgeschlagen");images.push(result.secure_url);}
+    const sizes=$("new-product-sizes").value.split(",").map(x=>x.trim()).filter(Boolean);
+    const customOptions=$("new-product-options").value.split("\n").map(line=>{const i=line.indexOf(":");if(i<1)return null;const name=line.slice(0,i).trim(),values=line.slice(i+1).split(",").map(x=>x.trim()).filter(Boolean);return name&&values.length?{name,values}:null;}).filter(Boolean);
+    await addDoc(collection(db,"products"),{name:$("new-product-name").value.trim(),description:$("new-product-description").value.trim(),price:Number($("new-product-price").value),categoryId:$("new-product-category").value||"",sizes:sizes.length?sizes:["Einheitsgröße"],customOptions,images,imageUrl:images[0],active:$("new-product-active").checked,createdAt:serverTimestamp(),createdBy:currentUser.uid});
+    form.reset();$("new-product-active").checked=true;await loadShopData();await loadAdminData();showNotice("Produkt erfolgreich erstellt.");
+  }catch(error){console.error(error);showNotice("Produkt konnte nicht erstellt werden: "+error.message);}
+  finally{button.disabled=false;button.textContent="Produkt erstellen";}
 }
 
 function showAdminView() {
@@ -205,7 +230,10 @@ function showAdminView() {
 async function loadAdminData() {
   const productArea = $("admin-products");
   const orderArea = $("admin-orders");
-  if (hasAdminPermission("manageProducts")) {
+  if (hasAdminPermission("manageProducts") || hasAdminPermission("createProducts")) {
+    $("admin-create-product-panel").classList.toggle("hidden",!hasAdminPermission("createProducts"));
+    $("admin-product-list-panel").classList.toggle("hidden",!hasAdminPermission("manageProducts"));
+    if (hasAdminPermission("manageProducts")) {
     try {
       const snap = await getDocs(collection(db,"products"));
       const allProducts = snap.docs.map(d=>({id:d.id,...d.data()}));
@@ -221,12 +249,14 @@ async function loadAdminData() {
           const label=input.parentElement.querySelector("span");
           label.textContent=input.checked?"Online":"Offline";
           await loadShopData();
+    $("new-product-category").innerHTML='<option value="">Allgemein</option>'+categories.map(c=>`<option value="${safe(c.id)}">${safe(c.name)}</option>`).join("");
         } catch(error) {
           console.error(error); input.checked=!input.checked;
           showNotice("Produktstatus konnte nicht geändert werden. Prüfe die Firestore-Regeln.");
         } finally { input.disabled=false; }
       }));
     } catch(error) { console.error(error); productArea.innerHTML='<p class="notice">Produkte konnten nicht geladen werden.</p>'; }
+    }
   } else {
     $("admin-product-panel").classList.add("hidden");
   }
@@ -453,6 +483,7 @@ $("shop-tab").onclick=showShopView;
 $("orders-tab").onclick=showOrdersView;
 $("admin-tab").onclick=showAdminView;
 $("bulk-update-orders").onclick=updateSelectedOrders;
+$("create-product-form").addEventListener("submit",createAdminProduct);
 $("orders-refresh").onclick=loadMyOrders;
 $("cart-open").onclick=()=>{
   $("cart-view").classList.remove("hidden");
