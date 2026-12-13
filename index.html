@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111827">
   <title>LZ4 Kleidungsshop</title>
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
   <header class="topbar">
@@ -66,6 +66,11 @@
     <div class="orders-heading">
       <div><p class="eyebrow">VERWALTUNG</p><h2>Adminbereich</h2></div>
     </div>
+    <nav id="admin-subtabs" class="admin-subtabs" aria-label="Administrationsbereiche">
+      <button class="admin-subtab active" type="button" data-admin-tab="products">Produkte</button>
+      <button class="admin-subtab" type="button" data-admin-tab="orders">Bestellungen</button>
+    </nav>
+    <div id="admin-products-tab-panel" class="admin-tab-panel">
     <section id="admin-product-panel" class="admin-panel">
       <section id="admin-create-product-panel">
         <h3>Neues Produkt erstellen</h3>
@@ -82,6 +87,8 @@
       </section>
       <section id="admin-product-list-panel"><h3>Produkte online/offline schalten</h3><p class="muted">Produkte können hier online oder offline geschaltet werden.</p><div id="admin-products" class="admin-products"></div></section>
     </section>
+    </div>
+    <div id="admin-orders-tab-panel" class="admin-tab-panel hidden">
     <section id="admin-orders-panel" class="admin-panel">
       <h3>Bestellungen verwalten</h3>
       <div class="admin-bulk-toolbar">
@@ -105,6 +112,7 @@
       </div>
       <div id="admin-orders" class="admin-orders"></div>
     </section>
+    </div>
   </section>
   </main>
 
@@ -163,6 +171,6 @@
     </div>
   </dialog>
 
-  <script type="module" src="app.js?v=12"></script>
+  <script type="module" src="app.js?v=13"></script>
 </body>
 </html>
