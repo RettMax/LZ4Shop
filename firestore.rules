@@ -17,7 +17,32 @@ service cloud.firestore {
 
     match /users/{userId} {
       allow read: if signedIn() && request.auth.uid == userId;
-      allow write: if false;
+      allow create: if signedIn() && request.auth.uid == userId
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.invitationId is string
+        && exists(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId))
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.status == 'accepted'
+        && get(/databases/$(database)/documents/invitations/$(request.resource.data.invitationId)).data.uid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /invitations/{inviteId} {
+      allow create: if can('manageUsers')
+        && request.resource.data.email is string
+        && request.resource.data.username is string
+        && request.resource.data.unit is string
+        && request.resource.data.location is string
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdBy == request.auth.uid;
+      allow get: if signedIn() && resource.data.email == request.auth.token.email;
+      allow list: if can('manageUsers');
+      allow update: if signedIn()
+        && resource.data.email == request.auth.token.email
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','uid','acceptedAt'])
+        && request.resource.data.status == 'accepted'
+        && request.resource.data.uid == request.auth.uid;
+      allow delete: if false;
     }
 
     match /products/{productId} {
