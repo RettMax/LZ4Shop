@@ -297,7 +297,7 @@ async function loadAdminData() {
       const orders=snap.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.createdAt?.toMillis?.()||0)-(x.createdAt?.toMillis?.()||0));
       orderArea.innerHTML=orders.length?orders.map(o=>`
         <article class="admin-order">
-          <label class="admin-order-select"><input type="checkbox" data-admin-order="${safe(o.id)}" ${selectedAdminOrders.has(o.id)?"checked":""} ${hasAdminPermission("manageOrders")?"":"disabled"}></label>
+          ${hasAdminPermission("manageOrders")?`<label class="admin-order-select"><input type="checkbox" data-admin-order="${safe(o.id)}" ${selectedAdminOrders.has(o.id)?"checked":""}></label>`:""}
           <div class="admin-order-main">
             <div class="admin-order-top"><div><strong>${safe(o.orderNumber||o.id)}</strong><small>${safe(o.userName||o.userEmail||"Mitglied unbekannt")} · ${formatOrderDate(o.createdAt)}</small></div><strong>${money(o.total)}</strong></div>
             <div class="admin-order-meta"><span>Status: ${safe(orderStatusLabel(o.status))}</span><span>Zahlung: ${safe(orderStatusLabel(o.paymentStatus))}</span></div>
