@@ -57,3 +57,6 @@ main{max-width:1180px;margin:auto;padding:0 28px}.hero{margin:44px 0 62px;min-he
 .admin-subtab.active{background:#17202c;color:#fff;box-shadow:0 2px 6px #17202c18}
 .admin-tab-panel{min-width:0}
 @media(max-width:600px){.admin-subtabs{width:100%}.admin-subtab{flex:1}}
+
+.admin-subtab[data-admin-tab="users"]{white-space:nowrap}
+#invite-user-message{min-height:18px}
