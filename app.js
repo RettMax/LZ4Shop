@@ -1,5 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+import { getAuth, onAuthStateChanged, signInWithEmailAndPassword, signOut, sendSignInLinkToEmail, isSignInWithEmailLink, signInWithEmailLink, updatePassword } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { getFirestore, collection, getDocs, doc, getDoc, setDoc, addDoc, serverTimestamp, query, where, onSnapshot, updateDoc, writeBatch } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
 import { firebaseConfig } from "./firebase-config.js";
@@ -20,7 +20,7 @@ let selectedProduct = null;
 let detailImageIndex = 0;
 let lastOrder = null;
 let unsubscribeCart = null;
-let adminPermissions = {manageProducts:false,createProducts:false,viewOrders:false,manageOrders:false};
+let adminPermissions = {manageProducts:false,createProducts:false,viewOrders:false,manageOrders:false,manageUsers:false};
 let selectedAdminOrders = new Set();
 let activeAdminPanel = "";
 
@@ -39,6 +39,7 @@ function renderAdminTabs(preferredPanel) {
   const available = [];
   if (hasAdminPermission("createProducts") || hasAdminPermission("manageProducts")) available.push("products");
   if (hasAdminPermission("viewOrders") || hasAdminPermission("manageOrders")) available.push("orders");
+  if (hasAdminPermission("manageUsers")) available.push("users");
   document.querySelectorAll("[data-admin-tab]").forEach(button => {
     button.classList.toggle("hidden", !available.includes(button.dataset.adminTab));
   });
@@ -49,10 +50,11 @@ function renderAdminTabs(preferredPanel) {
   });
   $("admin-products-tab-panel").classList.toggle("hidden", activeAdminPanel !== "products" || !available.includes("products"));
   $("admin-orders-tab-panel").classList.toggle("hidden", activeAdminPanel !== "orders" || !available.includes("orders"));
+  $("admin-users-tab-panel").classList.toggle("hidden", activeAdminPanel !== "users" || !available.includes("users"));
 }
 
 async function loadAdminPermissions(user) {
-  adminPermissions = {manageProducts:false,createProducts:false,viewOrders:false,manageOrders:false};
+  adminPermissions = {manageProducts:false,createProducts:false,viewOrders:false,manageOrders:false,manageUsers:false};
   if (!user) return;
   try {
     const snap = await getDoc(doc(db,"admins",user.uid));
@@ -62,12 +64,14 @@ async function loadAdminPermissions(user) {
         manageProducts: data.manageProducts === true,
         createProducts: data.createProducts === true,
         viewOrders: data.viewOrders === true,
-        manageOrders: data.manageOrders === true
+        manageOrders: data.manageOrders === true,
+        manageUsers: data.manageUsers === true
       };
     }
   } catch (error) {
     console.error("Adminberechtigungen konnten nicht geladen werden:",error);
   }
+  renderAdminTabs();
   const canSeeAdmin = Object.values(adminPermissions).some(Boolean);
   $("admin-tab").classList.toggle("hidden",!canSeeAdmin);
   $("admin-section").classList.add("hidden");
@@ -260,6 +264,7 @@ async function loadAdminData() {
   const canManageOrders = hasAdminPermission("manageOrders");
   $("admin-products-tab-panel").classList.toggle("hidden", !(canCreateProducts || canManageProducts));
   $("admin-orders-tab-panel").classList.toggle("hidden", !canViewOrders);
+  $("admin-users-tab-panel").classList.toggle("hidden", !hasAdminPermission("manageUsers"));
   $("admin-bulk-toolbar").classList.toggle("hidden", !canManageOrders);
   renderAdminTabs();
   if (hasAdminPermission("manageProducts") || hasAdminPermission("createProducts")) {
@@ -316,6 +321,65 @@ async function loadAdminData() {
     $("admin-orders-panel").classList.add("hidden");
   }
   renderAdminTabs();
+}
+
+async function inviteUser(event) {
+  event.preventDefault();
+  if (!hasAdminPermission("manageUsers") || !currentUser) return;
+  const email=$("invite-user-email").value.trim().toLowerCase();
+  const username=$("invite-user-name").value.trim();
+  const unit=$("invite-user-unit").value.trim();
+  const location=$("invite-user-location").value.trim();
+  const button=$("invite-user-submit");
+  const message=$("invite-user-message");
+  message.textContent=""; button.disabled=true; button.textContent="Einladung wird vorbereitet …";
+  try {
+    const existing=await getDocs(query(collection(db,"invitations"),where("email","==",email),where("status","==","pending")));
+    if(!existing.empty) throw new Error("Für diese E-Mail-Adresse gibt es bereits eine offene Einladung.");
+    const inviteRef=doc(collection(db,"invitations"));
+    await setDoc(inviteRef,{email,username,unit,location,status:"pending",createdAt:serverTimestamp(),createdBy:currentUser.uid});
+    const actionCodeSettings={url:`${window.location.origin}${window.location.pathname}?invite=${encodeURIComponent(inviteRef.id)}`,handleCodeInApp:true};
+    await sendSignInLinkToEmail(auth,email,actionCodeSettings);
+    window.localStorage.setItem("lz4InviteEmail",email);
+    $("invite-user-form").reset();
+    message.textContent="Einladung wurde versendet. Der Nutzer kann über den Link seine E-Mail bestätigen und ein Passwort festlegen.";
+  } catch(error) {
+    console.error("Nutzereinladung fehlgeschlagen:",error);
+    message.textContent=error.message || "Einladung konnte nicht versendet werden. Prüfe Firebase Authentication und die Firestore-Regeln.";
+  } finally {button.disabled=false;button.textContent="Einladung senden";}
+}
+
+async function completeUserInvitation() {
+  const inviteId=new URLSearchParams(window.location.search).get("invite");
+  if(!inviteId || !isSignInWithEmailLink(auth,window.location.href)) return;
+  let email=window.localStorage.getItem("lz4InviteEmail");
+  if(!email) email=window.prompt("Bitte gib die E-Mail-Adresse ein, an die die Einladung gesendet wurde:")?.trim().toLowerCase();
+  if(!email) { $("invite-setup-message").textContent="Ohne E-Mail-Adresse kann die Einladung nicht bestätigt werden."; $("invite-setup-dialog").showModal(); return; }
+  try {
+    const credential=await signInWithEmailLink(auth,email,window.location.href);
+    window.localStorage.removeItem("lz4InviteEmail");
+    const inviteRef=doc(db,"invitations",inviteId);
+    const inviteSnap=await getDoc(inviteRef);
+    if(!inviteSnap.exists() || inviteSnap.data().status!=="pending" || inviteSnap.data().email!==credential.user.email.toLowerCase()) throw new Error("Die Einladung ist ungültig, bereits verwendet oder gehört zu einer anderen E-Mail-Adresse.");
+    window.history.replaceState({},document.title,window.location.pathname);
+    $("invite-setup-dialog").showModal();
+    $("invite-setup-form").onsubmit=async event=>{
+      event.preventDefault();
+      const password=$("invite-new-password").value;
+      if(password!==$("invite-confirm-password").value) { $("invite-setup-message").textContent="Die Passwörter stimmen nicht überein."; return; }
+      try {
+        await updatePassword(credential.user,password);
+        await updateDoc(inviteRef,{status:"accepted",uid:credential.user.uid,acceptedAt:serverTimestamp()});
+        await setDoc(doc(db,"users",credential.user.uid),{username:inviteSnap.data().username,email:credential.user.email,unit:inviteSnap.data().unit,location:inviteSnap.data().location,active:true,invitationId:inviteId,createdAt:serverTimestamp()});
+        $("invite-setup-dialog").close();
+        $("invite-setup-message").textContent="Konto erfolgreich aktiviert. Du kannst dich ab jetzt mit E-Mail und Passwort anmelden.";
+      } catch(error) { console.error(error); $("invite-setup-message").textContent=error.message || "Das Konto konnte nicht aktiviert werden."; }
+    };
+  } catch(error) {
+    console.error("Einladung konnte nicht eingelöst werden:",error);
+    $("invite-setup-message").textContent=error.message || "Der Einladungslink ist ungültig oder abgelaufen.";
+    $("invite-setup-dialog").showModal();
+  }
 }
 
 async function updateSelectedOrders() {
@@ -516,6 +580,7 @@ $("orders-tab").onclick=showOrdersView;
 $("admin-tab").onclick=showAdminView;
 $("bulk-update-orders").onclick=updateSelectedOrders;
 $("create-product-form").addEventListener("submit",createAdminProduct);
+$("invite-user-form").addEventListener("submit",inviteUser);
 $("orders-refresh").onclick=loadMyOrders;
 $("cart-open").onclick=()=>{
   $("cart-view").classList.remove("hidden");
@@ -535,6 +600,8 @@ $("login-form").addEventListener("submit",async e=>{
   catch(err) { $("login-error").textContent="Anmeldung fehlgeschlagen. Prüfe E-Mail und Passwort."; }
 });
 $("logout").onclick=()=>signOut(auth);
+
+void completeUserInvitation();
 
 onAuthStateChanged(auth, async user => {
   if (unsubscribeCart) {
