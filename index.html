@@ -69,6 +69,7 @@
     <nav id="admin-subtabs" class="admin-subtabs" aria-label="Administrationsbereiche">
       <button class="admin-subtab active" type="button" data-admin-tab="products">Produkte</button>
       <button class="admin-subtab" type="button" data-admin-tab="orders">Bestellungen</button>
+      <button class="admin-subtab" type="button" data-admin-tab="users">Nutzer hinzufügen</button>
     </nav>
     <div id="admin-products-tab-panel" class="admin-tab-panel">
     <section id="admin-product-panel" class="admin-panel">
@@ -113,8 +114,34 @@
       <div id="admin-orders" class="admin-orders"></div>
     </section>
     </div>
+    <div id="admin-users-tab-panel" class="admin-tab-panel hidden">
+      <section class="admin-panel">
+        <h3>Neuen Nutzer einladen</h3>
+        <p class="muted">Die Mitgliedsdaten werden vorbereitet. Der Nutzer bestätigt seine E-Mail-Adresse über einen Einladungslink und legt anschließend sein Passwort fest.</p>
+        <form id="invite-user-form" class="admin-create-form">
+          <label>E-Mail-Adresse<input id="invite-user-email" type="email" autocomplete="off" required maxlength="254"></label>
+          <label>Vor- und Nachname<input id="invite-user-name" type="text" required maxlength="100"></label>
+          <div class="admin-form-grid">
+            <label>Teileinheit<input id="invite-user-unit" type="text" required maxlength="100" placeholder="z. B. Teileinheit 1"></label>
+            <label>Standort<input id="invite-user-location" type="text" required maxlength="100" placeholder="z. B. Liblar"></label>
+          </div>
+          <button id="invite-user-submit" class="button button-dark" type="submit">Einladung senden</button>
+          <p id="invite-user-message" class="form-error" role="status"></p>
+        </form>
+      </section>
+    </div>
   </section>
   </main>
+  <dialog id="invite-setup-dialog" class="dialog">
+    <p class="eyebrow">MITGLIEDERBEREICH</p><h2>Passwort festlegen</h2>
+    <p class="muted">Deine E-Mail-Adresse wurde bestätigt. Lege jetzt dein persönliches Passwort fest.</p>
+    <form id="invite-setup-form" class="stack">
+      <label>Neues Passwort<input id="invite-new-password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Passwort wiederholen<input id="invite-confirm-password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button class="button button-dark" type="submit">Konto aktivieren</button>
+      <p id="invite-setup-message" class="form-error" role="status"></p>
+    </form>
+  </dialog>
 
   <footer><span>Vereins-Shop</span><span>Nur für Vereinsmitglieder</span></footer>
 
