@@ -22,6 +22,7 @@ let lastOrder = null;
 let unsubscribeCart = null;
 let adminPermissions = {manageProducts:false,createProducts:false,viewOrders:false,manageOrders:false};
 let selectedAdminOrders = new Set();
+let activeAdminPanel = "";
 
 const $ = id => document.getElementById(id);
 const money = value => new Intl.NumberFormat("de-DE",{style:"currency",currency:"EUR"}).format(Number(value)||0);
@@ -33,6 +34,22 @@ const dateText = value => {
 };
 
 function hasAdminPermission(permission) { return adminPermissions[permission] === true; }
+
+function renderAdminTabs(preferredPanel) {
+  const available = [];
+  if (hasAdminPermission("createProducts") || hasAdminPermission("manageProducts")) available.push("products");
+  if (hasAdminPermission("viewOrders") || hasAdminPermission("manageOrders")) available.push("orders");
+  document.querySelectorAll("[data-admin-tab]").forEach(button => {
+    button.classList.toggle("hidden", !available.includes(button.dataset.adminTab));
+  });
+  if (preferredPanel && available.includes(preferredPanel)) activeAdminPanel = preferredPanel;
+  if (!available.includes(activeAdminPanel)) activeAdminPanel = available[0] || "";
+  document.querySelectorAll("[data-admin-tab]").forEach(button => {
+    button.classList.toggle("active", button.dataset.adminTab === activeAdminPanel);
+  });
+  $("admin-products-tab-panel").classList.toggle("hidden", activeAdminPanel !== "products" || !available.includes("products"));
+  $("admin-orders-tab-panel").classList.toggle("hidden", activeAdminPanel !== "orders" || !available.includes("orders"));
+}
 
 async function loadAdminPermissions(user) {
   adminPermissions = {manageProducts:false,createProducts:false,viewOrders:false,manageOrders:false};
@@ -226,12 +243,25 @@ function showAdminView() {
   $("shop-tab").classList.remove("active");
   $("orders-tab").classList.remove("active");
   $("admin-tab").classList.add("active");
+  renderAdminTabs();
   loadAdminData();
 }
+
+document.querySelectorAll("[data-admin-tab]").forEach(button => button.addEventListener("click", () => {
+  renderAdminTabs(button.dataset.adminTab);
+}));
 
 async function loadAdminData() {
   const productArea = $("admin-products");
   const orderArea = $("admin-orders");
+  const canCreateProducts = hasAdminPermission("createProducts");
+  const canManageProducts = hasAdminPermission("manageProducts");
+  const canViewOrders = hasAdminPermission("viewOrders") || hasAdminPermission("manageOrders");
+  const canManageOrders = hasAdminPermission("manageOrders");
+  $("admin-products-tab-panel").classList.toggle("hidden", !(canCreateProducts || canManageProducts));
+  $("admin-orders-tab-panel").classList.toggle("hidden", !canViewOrders);
+  $("admin-bulk-toolbar").classList.toggle("hidden", !canManageOrders);
+  renderAdminTabs();
   if (hasAdminPermission("manageProducts") || hasAdminPermission("createProducts")) {
     $("admin-create-product-panel").classList.toggle("hidden",!hasAdminPermission("createProducts"));
     $("admin-product-list-panel").classList.toggle("hidden",!hasAdminPermission("manageProducts"));
@@ -261,7 +291,7 @@ async function loadAdminData() {
   } else {
     $("admin-product-panel").classList.add("hidden");
   }
-  if (hasAdminPermission("viewOrders") || hasAdminPermission("manageOrders")) {
+  if (canViewOrders) {
     try {
       const snap=await getDocs(collection(db,"orders"));
       const orders=snap.docs.map(d=>({id:d.id,...d.data()})).sort((x,y)=>(y.createdAt?.toMillis?.()||0)-(x.createdAt?.toMillis?.()||0));
@@ -285,6 +315,7 @@ async function loadAdminData() {
   } else {
     $("admin-orders-panel").classList.add("hidden");
   }
+  renderAdminTabs();
 }
 
 async function updateSelectedOrders() {
